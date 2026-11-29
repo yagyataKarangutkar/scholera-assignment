@@ -8,19 +8,19 @@ const navItems = [
 ];
 
 function CourseSelect({ id, className = '' }) {
-  const { course, setCourse, courses } = useAppState();
+  const { courseId, setCourse, courses } = useAppState();
 
   return (
     <select
       id={id}
-      value={course}
+      value={courseId}
       onChange={(e) => setCourse(e.target.value)}
       aria-label="Select course"
-      className={`w-full rounded border border-line-strong bg-card px-3 py-2 text-base text-ink transition-colors hover:bg-hover ${className}`}
+      className={`min-h-[44px] w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-base text-ink transition-colors hover:bg-page ${className}`}
     >
       {courses.map((item) => (
-        <option key={item} value={item}>
-          {item}
+        <option key={item.id} value={item.id}>
+          {item.label}
         </option>
       ))}
     </select>
@@ -34,7 +34,7 @@ function RoleSwitcher({ compact = false }) {
     <div
       role="radiogroup"
       aria-label="View as role"
-      className="grid grid-cols-2 rounded border border-line-strong bg-page p-0.5"
+      className="inline-grid grid-cols-2 rounded-full border border-line-strong bg-card p-1"
     >
       {roles.map((option) => {
         const selected = role === option;
@@ -45,12 +45,14 @@ function RoleSwitcher({ compact = false }) {
             role="radio"
             aria-checked={selected}
             onClick={() => setRole(option)}
-            className={`rounded-sm px-3 text-sm font-medium transition-colors ${
-              compact ? 'min-h-[44px]' : 'min-h-[36px]'
+            className={`rounded-full font-semibold transition-colors ${
+              compact
+                ? 'min-h-[44px] px-3 text-sm'
+                : 'min-h-[36px] px-3 text-sm'
             } ${
               selected
-                ? 'bg-navy text-white'
-                : 'text-ink hover:bg-hover'
+                ? 'bg-ink text-white'
+                : 'bg-transparent text-ink hover:bg-page'
             }`}
           >
             {option}
@@ -66,36 +68,36 @@ export default function AppLayout() {
     <div className="min-h-screen bg-page text-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-cobalt focus:px-4 focus:py-2 focus:text-base focus:font-medium focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-base focus:font-bold focus:text-white"
       >
         Skip to content
       </a>
 
-      {/* Desktop fixed left sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-line lg:bg-card">
-        <div className="border-b border-line p-4">
-          <p className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft">
+      {/* Desktop fixed left sidebar (224px) */}
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-56 lg:flex-col lg:border-r lg:border-line lg:bg-card">
+        <div className="p-4">
+          <p className="mb-4 text-[26px] font-extrabold leading-none text-ink">
             Scholera
           </p>
           <label
             htmlFor="desktop-course-select"
-            className="mb-1.5 block text-sm font-medium text-ink-soft"
+            className="mb-1.5 block text-sm font-semibold text-ink-soft"
           >
             Course
           </label>
           <CourseSelect id="desktop-course-select" />
         </div>
 
-        <nav aria-label="Course navigation" className="flex-1 space-y-1 p-3">
+        <nav aria-label="Course navigation" className="flex-1 space-y-1.5 px-3 py-2">
           {navItems.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded px-3 py-2.5 text-base transition-colors ${
+                `flex items-center gap-3 rounded-full px-[14px] py-[10px] text-base font-semibold transition-colors ${
                   isActive
-                    ? 'bg-focus-tint font-medium text-navy'
-                    : 'text-ink hover:bg-hover'
+                    ? 'bg-ink text-white'
+                    : 'text-ink hover:bg-page'
                 }`
               }
             >
@@ -105,18 +107,16 @@ export default function AppLayout() {
           ))}
         </nav>
 
-        <div className="space-y-3 border-t border-line p-4">
+        <div className="space-y-4 border-t border-line p-4">
           <div>
-            <p className="mb-1.5 text-sm font-medium text-ink-soft">Role</p>
+            <p className="mb-1.5 text-sm font-semibold text-ink-soft">Role</p>
             <RoleSwitcher />
           </div>
           <NavLink
             to="/about"
             className={({ isActive }) =>
-              `inline-flex items-center gap-1.5 rounded px-1 py-1 text-sm transition-colors ${
-                isActive
-                  ? 'font-medium text-navy underline'
-                  : 'text-ink-soft hover:text-cobalt-dark hover:underline'
+              `inline-flex items-center gap-1.5 rounded-full px-1 py-1 text-sm text-ink underline transition-colors ${
+                isActive ? 'font-bold' : 'font-semibold'
               }`
             }
           >
@@ -127,27 +127,30 @@ export default function AppLayout() {
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 border-b border-line bg-card px-3 py-2 lg:hidden">
-        <div className="flex items-center gap-2">
+      <header className="sticky top-0 z-30 border-b border-line bg-card px-3 py-2.5 lg:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[22px] font-extrabold leading-none text-ink sm:text-[26px]">
+            Scholera
+          </span>
+          <RoleSwitcher compact />
+        </div>
+        <div className="mt-2.5 flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <CourseSelect id="mobile-course-select" className="min-h-[44px]" />
+            <CourseSelect id="mobile-course-select" />
           </div>
           <NavLink
             to="/about"
             aria-label="About this design"
             className={({ isActive }) =>
-              `flex h-11 w-11 shrink-0 items-center justify-center rounded border border-line transition-colors ${
+              `flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong transition-colors ${
                 isActive
-                  ? 'bg-focus-tint text-navy'
-                  : 'bg-card text-ink hover:bg-hover'
+                  ? 'bg-ink text-white'
+                  : 'bg-card text-ink hover:bg-page'
               }`
             }
           >
             <Info className="h-5 w-5" aria-hidden="true" />
           </NavLink>
-        </div>
-        <div className="mt-2">
-          <RoleSwitcher compact />
         </div>
       </header>
 
@@ -155,14 +158,14 @@ export default function AppLayout() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="min-h-screen pb-20 lg:pb-8 lg:pl-64"
+        className="min-h-screen pb-24 lg:pb-8 lg:pl-56"
       >
-        <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
           <Outlet />
         </div>
       </main>
 
-      {/* Mobile bottom tab bar */}
+      {/* Mobile bottom tab bar (at least 60px tall) */}
       <nav
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-card lg:hidden"
@@ -172,10 +175,8 @@ export default function AppLayout() {
             key={to}
             to={to}
             className={({ isActive }) =>
-              `flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-sm transition-colors ${
-                isActive
-                  ? 'bg-focus-tint font-medium text-navy'
-                  : 'text-ink hover:bg-hover'
+              `flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 py-2 text-sm font-semibold text-ink transition-colors ${
+                isActive ? 'bg-yellow-tint' : 'bg-card hover:bg-page'
               }`
             }
           >
