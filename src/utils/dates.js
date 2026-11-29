@@ -120,6 +120,31 @@ export function formatNeededByDate(iso) {
   return neededByFormatter.format(date).replace(',', '');
 }
 
+export function formatAgoLabel(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const now = new Date();
+  if (isSameCalendarDay(date, now)) return 'Today';
+
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (isSameCalendarDay(date, yesterday)) return 'Yesterday';
+
+  const startOfNow = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfDate = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate()
+  );
+  const diffDays = Math.max(
+    2,
+    Math.round((startOfNow.getTime() - startOfDate.getTime()) / 86400000)
+  );
+  return `${diffDays} days ago`;
+}
+
 export function formatWeekRangeLabel(startDate, endDate) {
   const start = new Date(startDate);
   const end = new Date(endDate);

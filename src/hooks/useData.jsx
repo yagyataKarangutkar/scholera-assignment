@@ -9,6 +9,7 @@ import { DATA_VERSION, STORAGE_KEY } from '../data/schema';
 import { createSeedData } from '../data/seed';
 import { clearFiles, deleteFile } from '../utils/fileStore';
 import { makeId } from '../utils/ids';
+import { clearRecentActivity } from '../utils/recentActivity';
 import { getCopyPreview, shiftIsoByDays } from '../utils/selectors';
 
 const DataContext = createContext(null);
@@ -373,6 +374,7 @@ export function DataProvider({ children }) {
 
   const resetData = useCallback(() => {
     clearFiles();
+    clearRecentActivity();
     const fresh = createSeedData();
     setData(fresh);
   }, []);

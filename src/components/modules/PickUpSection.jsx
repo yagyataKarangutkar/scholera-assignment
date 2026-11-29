@@ -1,0 +1,255 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Megaphone } from 'lucide-react';
+import Button from '../Button';
+import Card from '../Card';
+import FileTile from '../FileTile';
+import StatusChip from '../StatusChip';
+import { useAppState } from '../../hooks/useAppState';
+import { useData } from '../../hooks/useData';
+import { formatAgoLabel } from '../../utils/dates';
+import { getRecentActivity } from '../../utils/recentActivity';
+
+export default function PickUpSection({
+  course,
+  onOpenMaterial,
+  onRetryUpload,
+  onFocusModule,
+  onReopenAddMaterial,
+}) {
+  const navigate = useNavigate();
+  const { role } = useAppState();
+  const { data } = useData();
+  const [recentTick, setRecentTick] = useState(0);
+
+  useEffect(() => {
+    const onUpdate = () => setRecentTick((t) => t + 1);
+    window.addEventListener('scholera:recent-updated', onUpdate);
+    return () => window.removeEventListener('scholera:recent-updated', onUpdate);
+  }, []);
+
+  const recentEntries = useMemo(
+    () => getRecentActivity(role, course.id),
+    [role, course.id, recentTick]
+  );
+
+  const moduleById = useMemo(
+    () =>
+      new Map(
+        data.modules
+          .filter((m) => m.courseId === course.id)
+          .map((m) => [m.id, m])
+      ),
+    [data.modules, course.id]
+  );
+
+  const materialById = useMemo(
+    () =>
+      new Map(
+        data.materials
+          .filter((m) => m.courseId === course.id)
+          .map((m) => [m.id, m])
+      ),
+    [data.materials, course.id]
+  );
+
+  const items = useMemo(() => {
+    if (role === 'Student') {
+      const list = [];
+      for (const entry of recentEntries) {
+        if (entry.kind !== 'file') continue;
+        const mat = materialById.get(entry.targetId);
+        if (!mat || mat.status !== 'published' || mat.uploadState !== 'ready') {
+          continue;
+        }
+        const mod = moduleById.get(mat.moduleId);
+        if (!mod || mod.status !== 'published') continue;
+
+        const modLabel =
+          mod.number === 0 ? mod.title : `Week ${mod.number}: ${mod.title}`;
+        const isUpdated = Boolean(
+          mat.updatedAt &&
+            new Date(mat.updatedAt).getTime() >
+              new Date(entry.timestamp).getTime()
+        );
+
+        list.push({
+          key: entry.id,
+          kind: 'file',
+          title: mat.title,
+          meta: `${modLabel} · ${formatAgoLabel(entry.timestamp)}`,
+          updated: isUpdated,
+          onClick: () => onOpenMaterial(mat),
+        });
+        if (list.length >= 3) break;
+      }
+      return list;
+    }
+
+    // Professor: unfinished items first, then recently opened files (max 3)
+    const list = [];
+    const seenIds = new Set();
+
+    // 1. Failed uploads
+    for (const mat of data.materials) {
+      if (mat.courseId !== course.id || mat.uploadState !== 'failed') continue;
+      seenIds.add(`mat-${mat.id}`);
+      list.push({
+        key: `failed-${mat.id}`,
+        kind: 'material',
+        title: mat.title,
+        meta: formatAgoLabel(mat.addedAt),
+        status: 'failed',
+        statusLabel: 'Upload failed',
+        actionLabel: 'Retry upload',
+        onClick: () => onRetryUpload(mat),
+      });
+      if (list.length >= 3) return list;
+    }
+
+    // 2. Unsaved upload panel closure
+    for (const entry of recentEntries) {
+      if (entry.kind !== 'unsaved-upload') continue;
+      list.push({
+        key: entry.id,
+        kind: 'material',
+        title: entry.title,
+        meta: formatAgoLabel(entry.timestamp),
+        status: 'draft',
+        statusLabel: 'Draft',
+        actionLabel: 'Continue editing',
+        onClick: () => onReopenAddMaterial(entry.moduleId),
+      });
+      if (list.length >= 3) return list;
+    }
+
+    // 3. Draft materials
+    for (const mat of data.materials) {
+      if (
+        mat.courseId !== course.id ||
+        mat.status !== 'draft' ||
+        mat.uploadState !== 'ready'
+      ) {
+        continue;
+      }
+      seenIds.add(`mat-${mat.id}`);
+      list.push({
+        key: `draft-mat-${mat.id}`,
+        kind: 'material',
+        title: mat.title,
+        meta: formatAgoLabel(mat.addedAt),
+        status: 'draft',
+        statusLabel: 'Draft',
+        actionLabel: 'Continue editing',
+        onClick: () => onFocusModule(mat.moduleId),
+      });
+      if (list.length >= 3) return list;
+    }
+
+    // 4. Draft announcements
+    for (const ann of data.announcements) {
+      if (ann.courseId !== course.id || ann.status !== 'draft') continue;
+      list.push({
+        key: `draft-ann-${ann.id}`,
+        kind: 'announcement',
+        title: ann.title || 'Untitled announcement',
+        meta: formatAgoLabel(ann.createdAt),
+        status: 'draft',
+        statusLabel: 'Draft',
+        actionLabel: 'Finish announcement',
+        onClick: () => navigate(`/announcements/${ann.id}/edit`),
+      });
+      if (list.length >= 3) return list;
+    }
+
+    // 5. Recently opened files
+    for (const entry of recentEntries) {
+      if (entry.kind !== 'file') continue;
+      if (seenIds.has(`mat-${entry.targetId}`)) continue;
+      const mat = materialById.get(entry.targetId);
+      if (!mat) continue;
+      const mod = moduleById.get(mat.moduleId);
+      const modLabel = mod
+        ? mod.number === 0
+          ? mod.title
+          : `Week ${mod.number}: ${mod.title}`
+        : '';
+
+      list.push({
+        key: entry.id,
+        kind: 'file',
+        title: mat.title,
+        meta: `${modLabel ? `${modLabel} · ` : ''}${formatAgoLabel(
+          entry.timestamp
+        )}`,
+        status: mat.status === 'draft' ? 'draft' : 'published',
+        statusLabel: mat.status === 'draft' ? 'Draft' : 'Published',
+        actionLabel: 'Open',
+        onClick: () => onOpenMaterial(mat),
+      });
+      if (list.length >= 3) break;
+    }
+
+    return list;
+  }, [
+    role,
+    recentEntries,
+    materialById,
+    moduleById,
+    data.materials,
+    data.announcements,
+    course.id,
+    onOpenMaterial,
+    onRetryUpload,
+    onFocusModule,
+    onReopenAddMaterial,
+    navigate,
+  ]);
+
+  if (items.length === 0) return null;
+
+  return (
+    <section aria-label="Pick up where you left off" className="mb-6 space-y-2.5">
+      <h2 className="text-lg font-extrabold text-ink">
+        Pick up where you left off
+      </h2>
+      <Card className="divide-y divide-line p-0">
+        {items.map((item) => (
+          <div
+            key={item.key}
+            className="flex min-h-[60px] flex-wrap items-center justify-between gap-3 px-4 py-3"
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              {item.kind === 'announcement' ? (
+                <div
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sand text-ink"
+                  aria-hidden="true"
+                >
+                  <Megaphone className="h-5 w-5" />
+                </div>
+              ) : (
+                <FileTile />
+              )}
+              <div className="min-w-0">
+                <p className="truncate text-base font-semibold text-ink">
+                  {item.title}
+                </p>
+                <p className="truncate text-sm text-ink-soft">{item.meta}</p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {item.updated && <StatusChip status="new" label="Updated" />}
+              {item.status && (
+                <StatusChip status={item.status} label={item.statusLabel} />
+              )}
+              <Button variant="secondary" onClick={item.onClick}>
+                {item.actionLabel ?? 'Open'}
+              </Button>
+            </div>
+          </div>
+        ))}
+      </Card>
+    </section>
+  );
+}

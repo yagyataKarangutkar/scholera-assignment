@@ -4,6 +4,7 @@ import Button from '../Button';
 import DateSelectField from '../DateSelectField';
 import { useDialogA11y } from './useDialogA11y';
 import { formatSize, typeFromFileName } from '../../utils/files';
+import { recordRecentActivity, removeRecentActivity } from '../../utils/recentActivity';
 import { upcomingMeetings } from '../../utils/selectors';
 
 export default function AddMaterialPanel({
@@ -30,7 +31,26 @@ export default function AddMaterialPanel({
   const [linkUrl, setLinkUrl] = useState('');
   const [isDragging, setIsDragging] = useState(false);
 
-  useDialogA11y(isOpen, onClose, panelRef);
+  const handleClose = () => {
+    if (mode === 'files' && queuedFiles.length > 0) {
+      recordRecentActivity('Professor', course.id, {
+        id: 'unsaved-upload',
+        kind: 'unsaved-upload',
+        title: queuedFiles[0].title || queuedFiles[0].file.name,
+        moduleId,
+      });
+    } else if (mode === 'link' && linkTitle.trim()) {
+      recordRecentActivity('Professor', course.id, {
+        id: 'unsaved-upload',
+        kind: 'unsaved-upload',
+        title: linkTitle.trim(),
+        moduleId,
+      });
+    }
+    onClose();
+  };
+
+  useDialogA11y(isOpen, handleClose, panelRef);
 
   if (!isOpen) return null;
 
@@ -54,6 +74,7 @@ export default function AddMaterialPanel({
 
   const handleSubmit = (status) => {
     if (!canSubmit) return;
+    removeRecentActivity('Professor', course.id, 'unsaved-upload');
     if (mode === 'files') {
       onSubmitFiles({
         moduleId,
@@ -82,7 +103,7 @@ export default function AddMaterialPanel({
     <div
       className="fixed inset-0 z-50 flex justify-end bg-ink/40"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) handleClose();
       }}
     >
       <div
@@ -102,7 +123,7 @@ export default function AddMaterialPanel({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close add material panel"
             className="flex h-11 w-11 items-center justify-center rounded-full border border-line-strong bg-card text-ink transition-colors hover:bg-page"
           >
@@ -306,7 +327,7 @@ export default function AddMaterialPanel({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-4">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={handleClose}>
             Cancel
           </Button>
           <Button

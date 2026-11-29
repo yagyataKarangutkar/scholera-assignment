@@ -347,7 +347,7 @@ export function createSeedData(now = new Date()) {
         sizeKb: item.sizeKb,
         url: item.url,
         status: item.status ?? 'published',
-        uploadState: 'ready',
+        uploadState: n === 14 && mIdx === 6 ? 'failed' : 'ready',
         addedAt: item.addedAt,
         neededBy: item.neededBy ?? null,
         hasFile: false,

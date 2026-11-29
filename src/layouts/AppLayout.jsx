@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BookOpen, Calendar, Info, LayoutGrid, Megaphone } from 'lucide-react';
 import Button from '../components/Button';
+import GlobalSearch from '../components/GlobalSearch';
 import { useDialogA11y } from '../components/modules/useDialogA11y';
 import { useAppState } from '../hooks/useAppState';
 import { useData } from '../hooks/useData';
@@ -266,7 +267,9 @@ export default function AppLayout() {
         className="min-h-screen pb-24 lg:pb-8 lg:pl-56"
       >
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
-          <Outlet />
+          <GlobalSearch>
+            <Outlet />
+          </GlobalSearch>
         </div>
       </main>
 

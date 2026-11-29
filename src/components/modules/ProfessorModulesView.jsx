@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BookOpen, Plus, X } from 'lucide-react';
 import Button from '../Button';
 import Card from '../Card';
@@ -9,11 +9,13 @@ import StatusChip from '../StatusChip';
 import AddMaterialPanel from './AddMaterialPanel';
 import ChangeDateDialog from './ChangeDateDialog';
 import NewModuleDialog from './NewModuleDialog';
+import PickUpSection from './PickUpSection';
 import ProfessorModuleCard from './ProfessorModuleCard';
 import TriageStrip from './TriageStrip';
 import { useData } from '../../hooks/useData';
 import { formatWeekdayName, formatWeekdayShortTime } from '../../utils/dates';
 import { saveFile } from '../../utils/fileStore';
+import { recordRecentActivity } from '../../utils/recentActivity';
 import ReuseTermPanel from './ReuseTermPanel';
 import {
   courseStats,
@@ -28,6 +30,7 @@ const MAX_UPLOAD_KB = 25 * 1024;
 
 export default function ProfessorModulesView({ course }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     data,
     createModule,
@@ -83,6 +86,18 @@ export default function ProfessorModulesView({ course }) {
     setAnnounceBanner(null);
     setCopyBanner(null);
   }, [course.id, currentMod?.id]);
+
+  useEffect(() => {
+    const focusId = location.state?.focusModuleId;
+    if (!focusId) return;
+    setShowAllModules(true);
+    setExpandedIds((prev) => new Set(prev).add(focusId));
+    requestAnimationFrame(() => {
+      document
+        .getElementById(`prof-mod-${focusId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [location.state]);
 
   useEffect(() => {
     const timers = timersRef.current;
@@ -259,6 +274,27 @@ export default function ProfessorModulesView({ course }) {
   };
 
   const handleAnnounceAdded = () => {
+
+  const handleOpenMaterial = (mat) => {
+    recordRecentActivity('Professor', course.id, {
+      id: `file-${mat.id}`,
+      kind: 'file',
+      targetId: mat.id,
+      title: mat.title,
+      moduleId: mat.moduleId,
+    });
+    setPreviewMaterial(mat);
+  };
+
+  const handleFocusModule = (modId) => {
+    setShowAllModules(true);
+    setExpandedIds((prev) => new Set(prev).add(modId));
+    requestAnimationFrame(() => {
+      document
+        .getElementById(`prof-mod-${modId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
     if (!announceBanner) return;
     const dayName = formatWeekdayName(announceBanner.neededBy);
     const extraCount = announceBanner.count - 1;
@@ -501,6 +537,17 @@ export default function ProfessorModulesView({ course }) {
 
       <TriageStrip stats={stats} />
 
+      <PickUpSection
+        course={course}
+        onOpenMaterial={handleOpenMaterial}
+        onRetryUpload={handleRetryUpload}
+        onFocusModule={handleFocusModule}
+        onReopenAddMaterial={(targetModId) => {
+          setAddTargetModuleId(targetModId ?? currentMod?.id ?? modules[0]?.id ?? null);
+          setAddMaterialOpen(true);
+        }}
+      />
+
       <div className="mb-3 flex items-center justify-end gap-4">
         <button
           type="button"
@@ -538,7 +585,7 @@ export default function ProfessorModulesView({ course }) {
                 });
               }}
               uploadProgressMap={uploadProgressMap}
-              onPreview={setPreviewMaterial}
+              onPreview={handleOpenMaterial}
               onToggleStatus={setMaterialStatus}
               onDelete={deleteMaterial}
               onRetry={handleRetryUpload}
