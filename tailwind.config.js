@@ -32,6 +32,7 @@ export default {
         'Arial',
         'sans-serif',
       ],
+      serif: ['Georgia', 'Cambria', '"Times New Roman"', 'Times', 'serif'],
     },
     extend: {},
   },

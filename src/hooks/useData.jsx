@@ -223,24 +223,41 @@ export function DataProvider({ children }) {
         openedCount: 0,
         attachedMaterialId: fields.attachedMaterialId ?? null,
         authorName: fields.authorName ?? course?.professorName ?? 'Professor',
+        category: fields.category ?? (fields.attachedMaterialId ? 'New material' : 'Announcement'),
+        important: Boolean(fields.important),
       };
       return {
         ...prev,
         userEdited: true,
-        announcements: [newAnnouncement, ...prev.announcements],
+        announcements: [
+          newAnnouncement,
+          ...prev.announcements.map((ann) =>
+            newAnnouncement.important && ann.courseId === newAnnouncement.courseId
+              ? { ...ann, important: false }
+              : ann
+          ),
+        ],
       };
     });
     return id;
   }, []);
 
   const updateAnnouncement = useCallback((id, patch) => {
-    setData((prev) => ({
-      ...prev,
-      userEdited: true,
-      announcements: prev.announcements.map((ann) =>
-        ann.id === id ? { ...ann, ...patch } : ann
-      ),
-    }));
+    setData((prev) => {
+      const target = prev.announcements.find((a) => a.id === id);
+      const clearOthers = Boolean(patch.important && target);
+      return {
+        ...prev,
+        userEdited: true,
+        announcements: prev.announcements.map((ann) => {
+          if (ann.id === id) return { ...ann, ...patch };
+          if (clearOthers && ann.courseId === target.courseId && ann.important) {
+            return { ...ann, important: false };
+          }
+          return ann;
+        }),
+      };
+    });
   }, []);
 
   const deleteAnnouncement = useCallback((id) => {

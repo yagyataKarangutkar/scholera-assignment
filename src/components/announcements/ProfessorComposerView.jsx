@@ -7,6 +7,7 @@ import DateSelectField from '../DateSelectField';
 import FileTile from '../FileTile';
 import PageHeader from '../PageHeader';
 import AnnouncementReadingCard from './AnnouncementReadingCard';
+import { ANNOUNCEMENT_CATEGORIES } from './announcementUtils';
 import ConfirmSendDialog from './ConfirmSendDialog';
 import ProfessorAnnouncementStatusPanel from './ProfessorAnnouncementStatusPanel';
 import { useAppState } from '../../hooks/useAppState';
@@ -74,6 +75,14 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
       ? existingAnnouncement.neededBy ?? existingAnnouncement.eventAt ?? null
       : prefill?.eventAt ?? defaultNextClassIso
   );
+  const [category, setCategory] = useState(
+    existingAnnouncement?.category ??
+      (prefill?.attachedMaterialId ? 'New material' : 'Announcement')
+  );
+  const [important, setImportant] = useState(
+    Boolean(existingAnnouncement?.important)
+  );
+  const [confirmReplaceImportant, setConfirmReplaceImportant] = useState(false);
   const [when, setWhen] = useState(
     existingAnnouncement?.status === 'scheduled' ? 'schedule' : 'now'
   );
@@ -113,6 +122,17 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
     [publishedMaterials, attachedMaterialId]
   );
 
+  const existingImportant = useMemo(
+    () =>
+      data.announcements.find(
+        (a) =>
+          a.courseId === course.id &&
+          a.important &&
+          a.id !== existingAnnouncement?.id
+      ) ?? null,
+    [data.announcements, course.id, existingAnnouncement?.id]
+  );
+
   // Stage 2 & 3 detail view for sent/sending announcements
   if (isSentOrSending) {
     const annMaterial =
@@ -137,20 +157,22 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
           subtitle={`${course.code} · ${course.studentCount} students`}
         />
 
-        <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] lg:items-start">
+        <div className="max-w-3xl">
           <AnnouncementReadingCard
             announcement={existingAnnouncement}
             attachedMaterial={annMaterial}
             attachedModuleTitle={
               annMaterial ? moduleTitleById.get(annMaterial.moduleId) : ''
             }
-          />
-          <ProfessorAnnouncementStatusPanel
-            announcement={existingAnnouncement}
-            onViewAsStudent={() => {
-              setRole('Student');
-              navigate(`/announcements/${existingAnnouncement.id}`);
-            }}
+            deliveryBlock={
+              <ProfessorAnnouncementStatusPanel
+                announcement={existingAnnouncement}
+                onViewAsStudent={() => {
+                  setRole('Student');
+                  navigate(`/announcements/${existingAnnouncement.id}`);
+                }}
+              />
+            }
           />
         </div>
       </section>
@@ -177,6 +199,10 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
         nextErrors.schedule = 'Scheduled time must be in the future.';
       }
     }
+    if (important && existingImportant && !confirmReplaceImportant) {
+      nextErrors.important =
+        'Confirm replacing the current important announcement.';
+    }
 
     setErrors(nextErrors);
     if (nextErrors.title) {
@@ -191,6 +217,9 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
       dateRef.current?.focus();
       return false;
     }
+    if (nextErrors.important) {
+      return false;
+    }
     return true;
   };
 
@@ -202,6 +231,8 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
       attachedMaterialId: attachedMaterialId || null,
       neededBy: eventAt || null,
       eventAt: eventAt || null,
+      category,
+      important,
       audienceCount: course.studentCount,
       authorName: course.professorName,
     };
@@ -256,7 +287,10 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
     authorName: course.professorName,
     audienceCount: course.studentCount,
     attachedMaterialId: attachedMaterialId || null,
+    neededBy: eventAt || null,
     eventAt: eventAt || null,
+    category,
+    important,
     sentAt: null,
   };
 
@@ -395,6 +429,99 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
             value={eventAt}
             onChange={setEventAt}
           />
+
+          <div>
+            <label
+              htmlFor="ann-category"
+              className="mb-1.5 block text-sm font-semibold text-ink"
+            >
+              Category
+            </label>
+            <select
+              id="ann-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="min-h-[44px] w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-base text-ink"
+            >
+              {ANNOUNCEMENT_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-2 rounded-xl border border-line bg-page p-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-base font-bold text-ink">Important</p>
+                <p className="text-sm text-ink-soft">
+                  Pins to the top. One per class.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={important}
+                aria-label="Mark as important"
+                onClick={() => {
+                  const next = !important;
+                  setImportant(next);
+                  if (!next) {
+                    setConfirmReplaceImportant(false);
+                    setErrors((prev) => ({ ...prev, important: '' }));
+                  }
+                }}
+                className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors ${
+                  important
+                    ? 'border-ink bg-ink'
+                    : 'border-line-strong bg-card'
+                }`}
+              >
+                <span
+                  className={`inline-block h-6 w-6 rounded-full transition-transform ${
+                    important
+                      ? 'translate-x-7 bg-white'
+                      : 'translate-x-1 bg-ink'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {important && existingImportant && (
+              <div className="space-y-2 border-t border-line pt-2.5">
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-error">
+                  <AlertTriangle
+                    className="h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    This will replace the current important announcement (
+                    {existingImportant.title})
+                  </span>
+                </p>
+                <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
+                  <input
+                    type="checkbox"
+                    checked={confirmReplaceImportant}
+                    onChange={(e) => {
+                      setConfirmReplaceImportant(e.target.checked);
+                      if (e.target.checked && errors.important) {
+                        setErrors((prev) => ({ ...prev, important: '' }));
+                      }
+                    }}
+                    className="h-4 w-4 accent-ink"
+                  />
+                  <span>Confirm replacing important announcement</span>
+                </label>
+                {errors.important && (
+                  <p className="text-sm font-semibold text-error">
+                    {errors.important}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
 
           <div className="text-sm font-semibold text-ink">
             To: All {course.studentCount} students in {course.code}

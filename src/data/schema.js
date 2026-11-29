@@ -59,6 +59,8 @@
  * @property {number} openedCount
  * @property {string | null} attachedMaterialId
  * @property {string} authorName
+ * @property {'Announcement' | 'New material' | 'Schedule change' | 'Reminder'} [category]
+ * @property {boolean} [important]
  *
  * @typedef {Object} StudentState
  * @property {string[]} readAnnouncementIds

@@ -204,13 +204,13 @@ export default function ProfessorModulesView({ course }) {
       const onReady =
         status === 'published' && neededBy && index === 0
           ? () => {
-              setAnnounceBanner({
-                firstId: id,
-                firstTitle: item.title,
-                count: items.length,
-                neededBy,
-              });
-            }
+            setAnnounceBanner({
+              firstId: id,
+              firstTitle: item.title,
+              count: items.length,
+              neededBy,
+            });
+          }
           : undefined;
 
       startSimulatedUpload(id, item.title, item.fileName, item.sizeKb, onReady);
@@ -275,34 +275,33 @@ export default function ProfessorModulesView({ course }) {
 
   const handleAnnounceAdded = () => {
 
-  const handleOpenMaterial = (mat) => {
-    recordRecentActivity('Professor', course.id, {
-      id: `file-${mat.id}`,
-      kind: 'file',
-      targetId: mat.id,
-      title: mat.title,
-      moduleId: mat.moduleId,
-    });
-    setPreviewMaterial(mat);
-  };
+    const handleOpenMaterial = (mat) => {
+      recordRecentActivity('Professor', course.id, {
+        id: `file-${mat.id}`,
+        kind: 'file',
+        targetId: mat.id,
+        title: mat.title,
+        moduleId: mat.moduleId,
+      });
+      setPreviewMaterial(mat);
+    };
 
-  const handleFocusModule = (modId) => {
-    setShowAllModules(true);
-    setExpandedIds((prev) => new Set(prev).add(modId));
-    requestAnimationFrame(() => {
-      document
-        .getElementById(`prof-mod-${modId}`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  };
+    const handleFocusModule = (modId) => {
+      setShowAllModules(true);
+      setExpandedIds((prev) => new Set(prev).add(modId));
+      requestAnimationFrame(() => {
+        document
+          .getElementById(`prof-mod-${modId}`)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    };
     if (!announceBanner) return;
     const dayName = formatWeekdayName(announceBanner.neededBy);
     const extraCount = announceBanner.count - 1;
     const bodyText =
       extraCount > 0
-        ? `Please read ${announceBanner.firstTitle} and ${extraCount} more ${
-            extraCount === 1 ? 'file' : 'files'
-          } before ${dayName}'s class.`
+        ? `Please read ${announceBanner.firstTitle} and ${extraCount} more ${extraCount === 1 ? 'file' : 'files'
+        } before ${dayName}'s class.`
         : `Please read this before ${dayName}'s class.`;
 
     navigate('/announcements/new', {
@@ -460,15 +459,13 @@ export default function ProfessorModulesView({ course }) {
           <p className="text-base font-bold text-ink">
             {announceBanner.count === 1
               ? `${announceBanner.firstTitle} is published for ${formatWeekdayName(
-                  announceBanner.neededBy
-                )}'s class.`
-              : `${announceBanner.firstTitle} and ${
-                  announceBanner.count - 1
-                } more ${
-                  announceBanner.count - 1 === 1 ? 'file' : 'files'
-                } are published for ${formatWeekdayName(
-                  announceBanner.neededBy
-                )}'s class.`}
+                announceBanner.neededBy
+              )}'s class.`
+              : `${announceBanner.firstTitle} and ${announceBanner.count - 1
+              } more ${announceBanner.count - 1 === 1 ? 'file' : 'files'
+              } are published for ${formatWeekdayName(
+                announceBanner.neededBy
+              )}'s class.`}
           </p>
           <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={handleAnnounceAdded}>
@@ -501,7 +498,7 @@ export default function ProfessorModulesView({ course }) {
                       a.courseId === course.id &&
                       a.status === 'sent' &&
                       (a.neededBy || a.eventAt) ===
-                        nextClass.meeting.start.toISOString()
+                      nextClass.meeting.start.toISOString()
                   )
                     ? 'sent.'
                     : 'not sent.'}

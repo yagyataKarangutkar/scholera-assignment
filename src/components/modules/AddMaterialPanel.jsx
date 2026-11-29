@@ -196,11 +196,10 @@ export default function AddMaterialPanel({
                   setIsDragging(false);
                   addPickedFiles(e.dataTransfer.files);
                 }}
-                className={`rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
-                  isDragging
-                    ? 'border-ink bg-yellow-tint'
-                    : 'border-line-strong bg-page'
-                }`}
+                className={`rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${isDragging
+                  ? 'border-ink bg-yellow-tint'
+                  : 'border-line-strong bg-page'
+                  }`}
               >
                 <Upload
                   className="mx-auto h-6 w-6 text-ink"

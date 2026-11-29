@@ -3,7 +3,16 @@ import Button from '../Button';
 import Card from '../Card';
 import FileTile from '../FileTile';
 import StatusChip from '../StatusChip';
-import { formatNeededByDate, formatRelativeDate } from '../../utils/dates';
+import { formatNeededByDate } from '../../utils/dates';
+import { resolveCategory } from './announcementUtils';
+
+const TYPE_LABELS = {
+  pdf: 'PDF',
+  slides: 'Slides',
+  video: 'Video',
+  link: 'Link',
+  document: 'Document',
+};
 
 export default function AnnouncementReadingCard({
   announcement,
@@ -11,8 +20,14 @@ export default function AnnouncementReadingCard({
   attachedMaterial = null,
   attachedModuleTitle = '',
   onOpenAttachment,
+  deliveryBlock = null,
 }) {
   if (!announcement) return null;
+
+  const category = resolveCategory(announcement);
+  const postedIso = announcement.sentAt || announcement.createdAt;
+  const postedLabel = postedIso ? formatNeededByDate(postedIso) : '';
+  const neededIso = announcement.neededBy || announcement.eventAt;
 
   const hasAttachmentId = Boolean(announcement.attachedMaterialId);
   const attachmentAvailable =
@@ -20,45 +35,51 @@ export default function AnnouncementReadingCard({
     attachedMaterial.status === 'published' &&
     attachedMaterial.uploadState === 'ready';
 
-  const dateLabel = announcement.sentAt
-    ? formatRelativeDate(announcement.sentAt)
-    : 'Just now';
-
   return (
-    <Card className="space-y-4">
-      {(isUnread || announcement.neededBy || announcement.eventAt) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {isUnread && <StatusChip status="new" />}
-          {(announcement.neededBy || announcement.eventAt) && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-[13px] font-bold leading-none text-ink">
-              <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                Needed by{' '}
-                {formatNeededByDate(
-                  announcement.neededBy || announcement.eventAt
-                )}
-              </span>
-            </span>
-          )}
+    <div className="space-y-4">
+      {/* Notice body block */}
+      <Card className="space-y-4">
+        {(announcement.important || isUnread) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {announcement.important && (
+              <StatusChip status="failed" label="Important" />
+            )}
+            {isUnread && <StatusChip status="new" />}
+          </div>
+        )}
+
+        <div>
+          <h2 className="text-[28px] font-extrabold leading-[1.2] text-ink">
+            {announcement.title || 'Untitled announcement'}
+          </h2>
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
+            <span>{category}</span>
+            {postedLabel && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Posted {postedLabel}</span>
+              </>
+            )}
+            {neededIso && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Needed by {formatNeededByDate(neededIso)}</span>
+                </span>
+              </>
+            )}
+          </p>
         </div>
-      )}
 
-      <div>
-        <h2 className="text-[28px] font-extrabold leading-[1.2] text-ink">
-          {announcement.title || 'Untitled announcement'}
-        </h2>
-        <p className="mt-1.5 text-sm text-ink-soft">
-          {announcement.authorName} · {dateLabel} · To all{' '}
-          {announcement.audienceCount} students
-        </p>
-      </div>
+        <div className="max-w-[65ch] whitespace-pre-line font-serif text-[18px] leading-[1.6] text-ink">
+          {announcement.body || 'Your message will appear here.'}
+        </div>
+      </Card>
 
-      <div className="whitespace-pre-line text-[18px] leading-[1.6] text-ink">
-        {announcement.body || 'Your message will appear here.'}
-      </div>
-
+      {/* Separate bordered attached file block */}
       {hasAttachmentId && (
-        <div className="rounded-xl border border-line bg-page p-3.5">
+        <Card>
           {attachmentAvailable ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -67,11 +88,12 @@ export default function AnnouncementReadingCard({
                   <p className="truncate text-base font-bold text-ink">
                     {attachedMaterial.fileName || attachedMaterial.title}
                   </p>
-                  {attachedModuleTitle && (
-                    <p className="truncate text-sm text-ink-soft">
-                      {attachedModuleTitle}
-                    </p>
-                  )}
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+                    <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-bold text-ink">
+                      {TYPE_LABELS[attachedMaterial.type] ?? 'Document'}
+                    </span>
+                    {attachedModuleTitle && <span>{attachedModuleTitle}</span>}
+                  </div>
                 </div>
               </div>
               {onOpenAttachment && (
@@ -88,8 +110,11 @@ export default function AnnouncementReadingCard({
               This file is no longer available.
             </p>
           )}
-        </div>
+        </Card>
       )}
-    </Card>
+
+      {/* Professor delivery block (separate bordered block below file block) */}
+      {deliveryBlock}
+    </div>
   );
 }

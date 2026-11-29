@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Calendar, Megaphone } from 'lucide-react';
+import { ArrowLeft, Megaphone } from 'lucide-react';
 import Button from '../Button';
 import Card from '../Card';
 import FilePreview from '../FilePreview';
 import PageHeader from '../PageHeader';
+import AnnouncementFeedRow from './AnnouncementFeedRow';
 import AnnouncementReadingCard from './AnnouncementReadingCard';
+import { groupAnnouncements } from './announcementUtils';
 import { useData } from '../../hooks/useData';
-import { formatNeededByDate, formatRelativeDate } from '../../utils/dates';
 import { announcementsForRole, unreadCount } from '../../utils/selectors';
 
 export default function StudentAnnouncementsView({ course, selectedId }) {
@@ -27,7 +28,6 @@ export default function StudentAnnouncementsView({ course, selectedId }) {
 
   const unread = unreadCount(data, course.id);
 
-  // Mark explicit :id route as read when opened
   useEffect(() => {
     if (selectedId && sentAnnouncements.some((a) => a.id === selectedId)) {
       markAnnouncementRead(selectedId);
@@ -43,6 +43,35 @@ export default function StudentAnnouncementsView({ course, selectedId }) {
       });
     return map;
   }, [data.modules, course.id]);
+
+  const materialById = useMemo(
+    () =>
+      new Map(
+        data.materials
+          .filter((m) => m.courseId === course.id)
+          .map((m) => [m.id, m])
+      ),
+    [data.materials, course.id]
+  );
+
+  const groups = useMemo(
+    () => groupAnnouncements(sentAnnouncements),
+    [sentAnnouncements]
+  );
+
+  // Determine which up-to-3 unread announcements get the "New" yellow chip
+  const newChipIds = useMemo(() => {
+    const ids = new Set();
+    for (const group of groups) {
+      for (const ann of group.items) {
+        if (!readSet.has(ann.id) && !ann.important) {
+          ids.add(ann.id);
+          if (ids.size >= 3) return ids;
+        }
+      }
+    }
+    return ids;
+  }, [groups, readSet]);
 
   if (sentAnnouncements.length === 0) {
     return (
@@ -66,18 +95,12 @@ export default function StudentAnnouncementsView({ course, selectedId }) {
     );
   }
 
-  const defaultDesktopAnnouncement =
-    sentAnnouncements.find((a) => !readSet.has(a.id)) ?? sentAnnouncements[0];
-
   const activeAnnouncement = selectedId
-    ? sentAnnouncements.find((a) => a.id === selectedId) ??
-      defaultDesktopAnnouncement
-    : defaultDesktopAnnouncement;
+    ? sentAnnouncements.find((a) => a.id === selectedId) ?? null
+    : null;
 
   const attachedMaterial = activeAnnouncement?.attachedMaterialId
-    ? data.materials.find(
-        (m) => m.id === activeAnnouncement.attachedMaterialId
-      ) ?? null
+    ? materialById.get(activeAnnouncement.attachedMaterialId) ?? null
     : null;
 
   const attachedModuleTitle = attachedMaterial
@@ -97,7 +120,7 @@ export default function StudentAnnouncementsView({ course, selectedId }) {
     navigate(`/announcements/${ann.id}`);
   };
 
-  const isMobileDetail = Boolean(selectedId);
+  const isMobileDetail = Boolean(selectedId && activeAnnouncement);
 
   return (
     <section className="space-y-5">
@@ -128,93 +151,70 @@ export default function StudentAnnouncementsView({ course, selectedId }) {
       </div>
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        {/* Feed column (360px on desktop; hidden on phone when reading a detail) */}
+        {/* Feed column (420px on desktop; hidden on phone when reading a detail) */}
         <div
-          className={`w-full lg:w-[360px] lg:shrink-0 ${
+          className={`w-full lg:w-[420px] lg:shrink-0 ${
             isMobileDetail ? 'hidden lg:block' : 'block'
           }`}
         >
-          <Card className="divide-y divide-line overflow-hidden p-0">
-            {sentAnnouncements.map((ann) => {
-              const isUnread = !readSet.has(ann.id);
-              const isSelected = activeAnnouncement?.id === ann.id;
-              return (
-                <button
-                  key={ann.id}
-                  type="button"
-                  onClick={() => handleSelectAnnouncement(ann)}
-                  className={`flex min-h-[76px] w-full items-start gap-3 px-4 py-3.5 text-left transition-colors ${
-                    isSelected
-                      ? 'bg-yellow-tint'
-                      : 'bg-card hover:bg-page'
-                  }`}
-                >
-                  <span className="mt-2 flex h-2.5 w-2.5 shrink-0 items-center justify-center">
-                    {isUnread && (
-                      <>
-                        <span
-                          className="h-2 w-2 rounded-full bg-ink"
-                          aria-hidden="true"
-                        />
-                        <span className="sr-only">Unread</span>
-                      </>
-                    )}
-                  </span>
+          <Card className="overflow-hidden p-0">
+            {groups.map((group) => (
+              <div key={group.key}>
+                <div className="border-b border-line bg-page px-4 py-2 text-sm font-semibold text-ink-soft lg:sticky lg:top-0 lg:z-10">
+                  {group.label}
+                </div>
+                <div className="divide-y divide-line">
+                  {group.items.map((ann) => {
+                    const isUnread = !readSet.has(ann.id);
+                    const isSelected = activeAnnouncement?.id === ann.id;
+                    const att = ann.attachedMaterialId
+                      ? materialById.get(ann.attachedMaterialId)
+                      : null;
 
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={`truncate text-base text-ink ${
-                        isUnread ? 'font-bold' : 'font-semibold'
-                      }`}
-                    >
-                      {ann.title}
-                    </p>
-                    <p className="mt-0.5 text-sm text-ink-soft">
-                      {ann.authorName} · {formatRelativeDate(ann.sentAt)}
-                    </p>
-                    <p className="mt-1 line-clamp-2 text-sm text-ink-soft">
-                      {ann.body}
-                    </p>
-                    {(ann.neededBy || ann.eventAt) && (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-sm text-ink-soft">
-                        <Calendar
-                          className="h-3.5 w-3.5 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          Needed by{' '}
-                          {formatNeededByDate(ann.neededBy || ann.eventAt)}
-                        </span>
-                      </p>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
+                    return (
+                      <AnnouncementFeedRow
+                        key={ann.id}
+                        announcement={ann}
+                        role="Student"
+                        isSelected={isSelected}
+                        isUnread={isUnread}
+                        showNewChip={newChipIds.has(ann.id)}
+                        attachmentName={att?.fileName || att?.title || ''}
+                        onSelect={() => handleSelectAnnouncement(ann)}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </Card>
         </div>
 
-        {/* Reading view */}
+        {/* Reading pane */}
         <div
           className={`min-w-0 flex-1 ${
             isMobileDetail ? 'block' : 'hidden lg:block'
           }`}
         >
-          <AnnouncementReadingCard
-            announcement={activeAnnouncement}
-            isUnread={
-              activeAnnouncement ? !readSet.has(activeAnnouncement.id) : false
-            }
-            attachedMaterial={attachedMaterial}
-            attachedModuleTitle={attachedModuleTitle}
-            onOpenAttachment={(mat) => {
-              if (activeAnnouncement) {
+          {activeAnnouncement ? (
+            <AnnouncementReadingCard
+              announcement={activeAnnouncement}
+              isUnread={!readSet.has(activeAnnouncement.id)}
+              attachedMaterial={attachedMaterial}
+              attachedModuleTitle={attachedModuleTitle}
+              onOpenAttachment={(mat) => {
                 markAnnouncementRead(activeAnnouncement.id);
-              }
-              markMaterialOpened(mat.id);
-              setPreviewMaterial(mat);
-            }}
-          />
+                markMaterialOpened(mat.id);
+                setPreviewMaterial(mat);
+              }}
+            />
+          ) : (
+            <Card className="py-12 text-center">
+              <p className="text-base text-ink-soft">
+                Select an announcement to read it.
+              </p>
+            </Card>
+          )}
         </div>
       </div>
 

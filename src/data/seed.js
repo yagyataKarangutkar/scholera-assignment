@@ -25,12 +25,16 @@ const CS301_SENT_ANNOUNCEMENTS = [
     openedCount: 142,
     hoursAgo: 3,
     attachLab14: true,
+    category: 'New material',
+    important: false,
   },
   {
     title: 'Class moved to Room 204',
     body: 'Thursday’s lecture will meet in Room 204 instead of the main hall. Same time, same schedule.',
     openedCount: 178,
     daysAgo: 1,
+    category: 'Schedule change',
+    important: true,
   },
   {
     title: 'Midterm grades posted',
@@ -384,6 +388,8 @@ export function createSeedData(now = new Date()) {
       openedCount: item.openedCount,
       attachedMaterialId: item.attachLab14 ? lab14HandoutId : null,
       authorName: 'Prof. Rao',
+      category: item.category ?? 'Announcement',
+      important: Boolean(item.important),
     });
 
     if (index >= 2) {
@@ -408,6 +414,8 @@ export function createSeedData(now = new Date()) {
       openedCount: 0,
       attachedMaterialId: null,
       authorName: 'Prof. Rao',
+      category: 'Reminder',
+      important: false,
     },
     {
       id: 'cs301-ann-sched-2',
@@ -425,6 +433,8 @@ export function createSeedData(now = new Date()) {
       openedCount: 0,
       attachedMaterialId: null,
       authorName: 'Prof. Rao',
+      category: 'Announcement',
+      important: false,
     },
     {
       id: 'cs301-ann-draft-1',
@@ -442,6 +452,8 @@ export function createSeedData(now = new Date()) {
       openedCount: 0,
       attachedMaterialId: null,
       authorName: 'Prof. Rao',
+      category: 'Schedule change',
+      important: false,
     }
   );
 
@@ -536,6 +548,8 @@ export function createSeedData(now = new Date()) {
       openedCount: 112,
       attachedMaterialId: null,
       authorName: 'Prof. Iyer',
+      category: 'Reminder',
+      important: false,
     },
     {
       id: phAnn2Id,
@@ -552,6 +566,8 @@ export function createSeedData(now = new Date()) {
       openedCount: 118,
       attachedMaterialId: null,
       authorName: 'Prof. Iyer',
+      category: 'Announcement',
+      important: false,
     }
   );
   readAnnouncementIds.push(phAnn1Id, phAnn2Id);

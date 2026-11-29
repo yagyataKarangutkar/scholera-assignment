@@ -64,15 +64,13 @@ function RoleSwitcher({ compact = false }) {
             role="radio"
             aria-checked={selected}
             onClick={() => setRole(option)}
-            className={`rounded-full font-semibold transition-colors ${
-              compact
-                ? 'min-h-[44px] px-3 text-sm'
-                : 'min-h-[36px] px-3 text-sm'
-            } ${
-              selected
+            className={`rounded-full font-semibold transition-colors ${compact
+              ? 'min-h-[44px] px-3 text-sm'
+              : 'min-h-[36px] px-3 text-sm'
+              } ${selected
                 ? 'bg-ink text-white'
                 : 'bg-transparent text-ink hover:bg-page'
-            }`}
+              }`}
           >
             {option}
           </button>
@@ -170,9 +168,8 @@ export default function AppLayout() {
                 to={to}
                 className={({ isActive }) => {
                   const active = isActive || forceCoursesActive;
-                  return `flex items-center justify-between gap-2 rounded-full px-[14px] py-[10px] text-base font-semibold transition-colors ${
-                    active ? 'bg-ink text-white' : 'text-ink hover:bg-page'
-                  }`;
+                  return `flex items-center justify-between gap-2 rounded-full px-[14px] py-[10px] text-base font-semibold transition-colors ${active ? 'bg-ink text-white' : 'text-ink hover:bg-page'
+                    }`;
                 }}
               >
                 <span className="flex items-center gap-3">
@@ -201,8 +198,7 @@ export default function AppLayout() {
             <NavLink
               to="/about"
               className={({ isActive }) =>
-                `inline-flex items-center gap-1.5 rounded-full px-1 py-1 text-sm text-ink underline transition-colors ${
-                  isActive ? 'font-bold' : 'font-semibold'
+                `inline-flex items-center gap-1.5 rounded-full px-1 py-1 text-sm text-ink underline transition-colors ${isActive ? 'font-bold' : 'font-semibold'
                 }`
               }
             >
@@ -233,9 +229,8 @@ export default function AppLayout() {
             to="/courses"
             className={({ isActive }) => {
               const active = isActive || location.pathname === '/';
-              return `inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3 text-sm font-bold transition-colors ${
-                active ? 'bg-ink text-white' : 'bg-card text-ink hover:bg-page'
-              }`;
+              return `inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3 text-sm font-bold transition-colors ${active ? 'bg-ink text-white' : 'bg-card text-ink hover:bg-page'
+                }`;
             }}
           >
             <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -248,10 +243,9 @@ export default function AppLayout() {
             to="/about"
             aria-label="About this design"
             className={({ isActive }) =>
-              `flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong transition-colors ${
-                isActive
-                  ? 'bg-ink text-white'
-                  : 'bg-card text-ink hover:bg-page'
+              `flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong transition-colors ${isActive
+                ? 'bg-ink text-white'
+                : 'bg-card text-ink hover:bg-page'
               }`
             }
           >
@@ -285,8 +279,7 @@ export default function AppLayout() {
               key={to}
               to={to}
               className={({ isActive }) =>
-                `flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 py-2 text-sm font-semibold text-ink transition-colors ${
-                  isActive ? 'bg-yellow-tint' : 'bg-card hover:bg-page'
+                `flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 py-2 text-sm font-semibold text-ink transition-colors ${isActive ? 'bg-yellow-tint' : 'bg-card hover:bg-page'
                 }`
               }
             >
