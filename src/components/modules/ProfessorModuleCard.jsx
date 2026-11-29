@@ -17,7 +17,9 @@ export default function ProfessorModuleCard({
   onDelete,
   onRetry,
   onCancelUpload,
+  onChangeDate,
   onAddMaterialToModule,
+  cardId,
 }) {
   const panelId = `prof-module-panel-${module.id}`;
   const draftCount = materials.filter((m) => m.status === 'draft').length;
@@ -39,7 +41,8 @@ export default function ProfessorModuleCard({
   }
 
   return (
-    <Card className="overflow-hidden p-0">
+    <div id={cardId}>
+      <Card className="overflow-hidden p-0">
       <button
         type="button"
         aria-expanded={isExpanded}
@@ -63,6 +66,11 @@ export default function ProfessorModuleCard({
             <p className="mt-0.5 text-sm text-ink-soft">
               {metaParts.join(' · ')}
             </p>
+            {module.copiedFrom && (
+              <p className="mt-0.5 text-xs text-ink-soft">
+                {module.copiedFrom}
+              </p>
+            )}
           </div>
         </div>
 
@@ -100,6 +108,7 @@ export default function ProfessorModuleCard({
                   onDelete={onDelete}
                   onRetry={onRetry}
                   onCancelUpload={onCancelUpload}
+                  onChangeDate={onChangeDate}
                 />
               ))}
             </div>
@@ -107,5 +116,6 @@ export default function ProfessorModuleCard({
         </div>
       )}
     </Card>
+    </div>
   );
 }

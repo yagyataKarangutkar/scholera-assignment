@@ -1,4 +1,5 @@
 import { DATA_VERSION } from './schema.js';
+import { upcomingMeetings } from '../utils/selectors.js';
 
 const CS301_WEEK_TITLES = [
   'Introduction to machine learning',
@@ -127,27 +128,68 @@ export function createSeedData(now = new Date()) {
       id: 'cs301',
       code: 'CS 301',
       name: 'Machine Learning',
+      section: 'A',
       currentWeek: 14,
       studentCount: 200,
       professorName: 'Prof. Rao',
+      meetings: [
+        { day: 'Tue', start: '10:00', end: '11:00', room: 'Room 204' },
+        { day: 'Thu', start: '10:00', end: '11:00', room: 'Room 204' },
+      ],
+    },
+    {
+      id: 'cs301b',
+      code: 'CS 301',
+      name: 'Machine Learning',
+      section: 'B',
+      currentWeek: 14,
+      studentCount: 90,
+      professorName: 'Prof. Rao',
+      meetings: [
+        { day: 'Mon', start: '14:00', end: '15:00', room: 'Room 105' },
+        { day: 'Wed', start: '14:00', end: '15:00', room: 'Room 105' },
+      ],
     },
     {
       id: 'ma202',
       code: 'MA 202',
       name: 'Linear Algebra',
+      section: null,
       currentWeek: 14,
       studentCount: 180,
       professorName: 'Prof. Mehta',
+      meetings: [
+        { day: 'Mon', start: '09:00', end: '10:00', room: 'Room 302' },
+        { day: 'Wed', start: '09:00', end: '10:00', room: 'Room 302' },
+        { day: 'Fri', start: '09:00', end: '10:00', room: 'Room 302' },
+      ],
     },
     {
       id: 'ph110',
       code: 'PH 110',
       name: 'Physics I',
+      section: null,
       currentWeek: 14,
       studentCount: 120,
       professorName: 'Prof. Iyer',
+      meetings: [
+        { day: 'Tue', start: '13:00', end: '14:00', room: 'Room 108' },
+        { day: 'Thu', start: '13:00', end: '14:00', room: 'Room 108' },
+      ],
     },
   ];
+
+  const memberships = {
+    Professor: ['cs301', 'cs301b'],
+    Student: ['cs301', 'ma202', 'ph110'],
+  };
+
+  const csMeetings = upcomingMeetings(courses[0], 2, now);
+  const nextClassIso = csMeetings[0]?.start.toISOString() ?? offsetIso(baseMs, { daysAhead: 1 });
+  const followingClassIso = csMeetings[1]?.start.toISOString() ?? offsetIso(baseMs, { daysAhead: 3 });
+  const quizNeededDate = new Date(baseMs + 8 * 24 * 60 * 60 * 1000);
+  quizNeededDate.setHours(10, 0, 0, 0);
+  const quizNeededIso = quizNeededDate.toISOString();
 
   const modules = [];
   const materials = [];
@@ -192,6 +234,7 @@ export function createSeedData(now = new Date()) {
       status: 'published',
       uploadState: 'ready',
       addedAt: courseInfoCreatedAt,
+      neededBy: null,
       hasFile: false,
     });
     openedMaterialIds.push(id);
@@ -222,6 +265,7 @@ export function createSeedData(now = new Date()) {
         sizeKb: 2400 + n * 50,
         url: null,
         isNewWeek14: n === 14,
+        neededBy: n === 14 ? nextClassIso : null,
         addedAt: n === 14 ? offsetIso(baseMs, { hoursAgo: 4 }) : weekCreatedAt,
       },
       {
@@ -246,6 +290,7 @@ export function createSeedData(now = new Date()) {
         type: 'link',
         sizeKb: 0,
         url: `https://example.com/cs301/chapter-${n}`,
+        neededBy: n === 14 ? nextClassIso : null,
         addedAt: n === 14 ? offsetIso(baseMs, { daysAgo: 5 }) : weekCreatedAt,
       },
       {
@@ -256,6 +301,7 @@ export function createSeedData(now = new Date()) {
         url: null,
         isNewWeek14: n === 14,
         isLab14: n === 14,
+        neededBy: n === 14 ? nextClassIso : null,
         addedAt: n === 14 ? offsetIso(baseMs, { daysAgo: 1 }) : weekCreatedAt,
       },
       {
@@ -281,6 +327,7 @@ export function createSeedData(now = new Date()) {
         sizeKb: 310 + n * 8,
         url: null,
         status: n === 14 ? 'draft' : 'published',
+        neededBy: n === 14 ? quizNeededIso : null,
         addedAt: n === 14 ? offsetIso(baseMs, { hoursAgo: 2 }) : weekCreatedAt,
       },
     ];
@@ -302,6 +349,7 @@ export function createSeedData(now = new Date()) {
         status: item.status ?? 'published',
         uploadState: 'ready',
         addedAt: item.addedAt,
+        neededBy: item.neededBy ?? null,
         hasFile: false,
       });
 
@@ -318,6 +366,8 @@ export function createSeedData(now = new Date()) {
       daysAgo: item.daysAgo ?? 0,
       hoursAgo: item.hoursAgo ?? 0,
     });
+    const eventAt =
+      index === 0 ? nextClassIso : index === 1 ? followingClassIso : null;
     announcements.push({
       id,
       courseId: 'cs301',
@@ -327,6 +377,8 @@ export function createSeedData(now = new Date()) {
       createdAt: sentAt,
       scheduledFor: null,
       sentAt,
+      neededBy: eventAt,
+      eventAt,
       audienceCount: 200,
       deliveredCount: 200,
       openedCount: item.openedCount,
@@ -343,12 +395,14 @@ export function createSeedData(now = new Date()) {
     {
       id: 'cs301-ann-sched-1',
       courseId: 'cs301',
-      title: 'Week 14 practice quiz opens Friday',
-      body: 'The Week 14 practice quiz will be published Friday morning. Complete it before Monday’s review session.',
+      title: 'Quiz 5 next week',
+      body: 'Quiz 5 will take place next week. Review the Week 14 practice quiz and lecture slides ahead of time.',
       status: 'scheduled',
       createdAt: offsetIso(baseMs, { hoursAgo: 6 }),
-      scheduledFor: offsetIso(baseMs, { daysAhead: 2 }),
+      scheduledFor: offsetIso(baseMs, { daysAhead: 1 }),
       sentAt: null,
+      neededBy: offsetIso(baseMs, { daysAhead: 7 }),
+      eventAt: offsetIso(baseMs, { daysAhead: 7 }),
       audienceCount: 200,
       deliveredCount: 0,
       openedCount: 0,
@@ -364,6 +418,8 @@ export function createSeedData(now = new Date()) {
       createdAt: offsetIso(baseMs, { daysAgo: 1 }),
       scheduledFor: offsetIso(baseMs, { daysAhead: 5 }),
       sentAt: null,
+      neededBy: null,
+      eventAt: null,
       audienceCount: 200,
       deliveredCount: 0,
       openedCount: 0,
@@ -379,6 +435,8 @@ export function createSeedData(now = new Date()) {
       createdAt: offsetIso(baseMs, { hoursAgo: 1 }),
       scheduledFor: null,
       sentAt: null,
+      neededBy: null,
+      eventAt: null,
       audienceCount: 200,
       deliveredCount: 0,
       openedCount: 0,
@@ -453,6 +511,7 @@ export function createSeedData(now = new Date()) {
         status: 'published',
         uploadState: 'ready',
         addedAt: createdAt,
+        neededBy: null,
         hasFile: false,
       });
       openedMaterialIds.push(matId);
@@ -471,6 +530,7 @@ export function createSeedData(now = new Date()) {
       createdAt: offsetIso(baseMs, { daysAgo: 5 }),
       scheduledFor: null,
       sentAt: offsetIso(baseMs, { daysAgo: 5 }),
+      eventAt: null,
       audienceCount: 120,
       deliveredCount: 120,
       openedCount: 112,
@@ -486,6 +546,7 @@ export function createSeedData(now = new Date()) {
       createdAt: offsetIso(baseMs, { daysAgo: 21 }),
       scheduledFor: null,
       sentAt: offsetIso(baseMs, { daysAgo: 21 }),
+      eventAt: null,
       audienceCount: 120,
       deliveredCount: 120,
       openedCount: 118,
@@ -497,13 +558,17 @@ export function createSeedData(now = new Date()) {
 
   return {
     version: DATA_VERSION,
+    seededAt: now.toISOString(),
+    userEdited: false,
     courses,
+    memberships,
     modules,
     materials,
     announcements,
     studentState: {
       readAnnouncementIds,
       openedMaterialIds,
+      doneMaterialIds: [],
     },
   };
 }

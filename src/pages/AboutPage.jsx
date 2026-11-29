@@ -22,7 +22,7 @@ export default function AboutPage() {
           Research notes and design decisions for Scholera will live here.
         </p>
 
-        <div className="pt-2 lg:hidden">
+        <div className="pt-2">
           <button
             type="button"
             onClick={() => setResetOpen(true)}

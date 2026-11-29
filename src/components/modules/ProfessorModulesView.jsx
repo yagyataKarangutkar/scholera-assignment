@@ -1,18 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Plus } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { BookOpen, Plus, X } from 'lucide-react';
 import Button from '../Button';
 import Card from '../Card';
 import FilePreview from '../FilePreview';
 import PageHeader from '../PageHeader';
+import StatusChip from '../StatusChip';
 import AddMaterialPanel from './AddMaterialPanel';
+import ChangeDateDialog from './ChangeDateDialog';
 import NewModuleDialog from './NewModuleDialog';
 import ProfessorModuleCard from './ProfessorModuleCard';
 import TriageStrip from './TriageStrip';
 import { useData } from '../../hooks/useData';
+import { formatWeekdayName, formatWeekdayShortTime } from '../../utils/dates';
 import { saveFile } from '../../utils/fileStore';
+import ReuseTermPanel from './ReuseTermPanel';
 import {
   courseStats,
   currentWeekModule,
+  itemsForNextClass,
   materialsForModule,
   modulesForCourse,
 } from '../../utils/selectors';
@@ -21,6 +27,7 @@ const PROGRESS_STEPS = [15, 32, 48, 62, 78, 91, 100];
 const MAX_UPLOAD_KB = 25 * 1024;
 
 export default function ProfessorModulesView({ course }) {
+  const navigate = useNavigate();
   const {
     data,
     createModule,
@@ -28,10 +35,14 @@ export default function ProfessorModulesView({ course }) {
     updateMaterial,
     setMaterialStatus,
     deleteMaterial,
+    copyClassContent,
   } = useData();
 
   const modules = useMemo(
-    () => [...modulesForCourse(data, course.id, 'Professor')].sort((a, b) => b.number - a.number),
+    () =>
+      [...modulesForCourse(data, course.id, 'Professor')].sort(
+        (a, b) => b.number - a.number
+      ),
     [data, course.id]
   );
 
@@ -45,25 +56,34 @@ export default function ProfessorModulesView({ course }) {
     [data, course.id]
   );
 
+  const nextClass = useMemo(
+    () => itemsForNextClass(data, course.id, 'Professor', data.studentState),
+    [data, course.id]
+  );
+
   const [expandedIds, setExpandedIds] = useState(() =>
     currentMod ? new Set([currentMod.id]) : new Set()
   );
   const [showAllModules, setShowAllModules] = useState(false);
   const [newModuleOpen, setNewModuleOpen] = useState(false);
+  const [reusePanelOpen, setReusePanelOpen] = useState(false);
+  const [copyBanner, setCopyBanner] = useState(null);
   const [addMaterialOpen, setAddMaterialOpen] = useState(false);
   const [addTargetModuleId, setAddTargetModuleId] = useState(null);
   const [previewMaterial, setPreviewMaterial] = useState(null);
+  const [changeDateMaterial, setChangeDateMaterial] = useState(null);
+  const [announceBanner, setAnnounceBanner] = useState(null);
   const [uploadProgressMap, setUploadProgressMap] = useState({});
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const timersRef = useRef(new Map());
 
-  // Reset expanded/collapsed state when switching courses
   useEffect(() => {
     setExpandedIds(currentMod ? new Set([currentMod.id]) : new Set());
     setShowAllModules(false);
+    setAnnounceBanner(null);
+    setCopyBanner(null);
   }, [course.id, currentMod?.id]);
 
-  // Clear active upload timers on unmount
   useEffect(() => {
     const timers = timersRef.current;
     return () => {
@@ -74,7 +94,13 @@ export default function ProfessorModulesView({ course }) {
     };
   }, []);
 
-  const startSimulatedUpload = (id, title, fileName, sizeKb) => {
+  const startSimulatedUpload = (
+    id,
+    title,
+    fileName,
+    sizeKb,
+    onReadyCallback
+  ) => {
     if (timersRef.current.has(id)) {
       clearInterval(timersRef.current.get(id));
     }
@@ -108,6 +134,9 @@ export default function ProfessorModulesView({ course }) {
       setLiveAnnouncement(
         shouldFail ? `${title} upload failed` : `${title} uploaded`
       );
+      if (!shouldFail && onReadyCallback) {
+        onReadyCallback();
+      }
     }, 340);
 
     timersRef.current.set(id, timerId);
@@ -136,11 +165,12 @@ export default function ProfessorModulesView({ course }) {
     );
   };
 
-  const handleSubmitFiles = ({ moduleId, status, items }) => {
+  const handleSubmitFiles = ({ moduleId, status, neededBy, items }) => {
     setExpandedIds((prev) => new Set(prev).add(moduleId));
     setAddMaterialOpen(false);
 
-    items.forEach((item) => {
+    const createdIds = [];
+    items.forEach((item, index) => {
       const id = addMaterial({
         courseId: course.id,
         moduleId,
@@ -150,14 +180,29 @@ export default function ProfessorModulesView({ course }) {
         sizeKb: item.sizeKb,
         url: null,
         status,
+        neededBy,
         hasFile: true,
       });
+      createdIds.push({ id, title: item.title });
       saveFile(id, item.file);
-      startSimulatedUpload(id, item.title, item.fileName, item.sizeKb);
+
+      const onReady =
+        status === 'published' && neededBy && index === 0
+          ? () => {
+              setAnnounceBanner({
+                firstId: id,
+                firstTitle: item.title,
+                count: items.length,
+                neededBy,
+              });
+            }
+          : undefined;
+
+      startSimulatedUpload(id, item.title, item.fileName, item.sizeKb, onReady);
     });
   };
 
-  const handleSubmitLink = ({ moduleId, status, title, url }) => {
+  const handleSubmitLink = ({ moduleId, status, neededBy, title, url }) => {
     setExpandedIds((prev) => new Set(prev).add(moduleId));
     setAddMaterialOpen(false);
     const id = addMaterial({
@@ -169,16 +214,71 @@ export default function ProfessorModulesView({ course }) {
       sizeKb: 0,
       url,
       status,
+      neededBy,
       hasFile: false,
     });
     updateMaterial(id, { uploadState: 'ready' });
     setLiveAnnouncement(`${title} added`);
+    if (status === 'published' && neededBy) {
+      setAnnounceBanner({
+        firstId: id,
+        firstTitle: title,
+        count: 1,
+        neededBy,
+      });
+    }
   };
 
   const handleCreateModule = ({ title, number }) => {
     const newId = createModule({ courseId: course.id, title, number });
     setExpandedIds((prev) => new Set(prev).add(newId));
     setNewModuleOpen(false);
+  };
+
+  const handleConfirmCopy = ({
+    sourceClassId,
+    targetClassId,
+    moduleIds,
+    newStartDate,
+  }) => {
+    const res = copyClassContent({
+      sourceClassId,
+      targetClassId,
+      moduleIds,
+      newStartDate,
+    });
+    setReusePanelOpen(false);
+    setShowAllModules(true);
+    if (res.firstModuleId) {
+      setExpandedIds((prev) => new Set(prev).add(res.firstModuleId));
+    }
+    setCopyBanner({
+      copiedFilesCount: res.copiedFilesCount,
+      firstModuleId: res.firstModuleId,
+    });
+  };
+
+  const handleAnnounceAdded = () => {
+    if (!announceBanner) return;
+    const dayName = formatWeekdayName(announceBanner.neededBy);
+    const extraCount = announceBanner.count - 1;
+    const bodyText =
+      extraCount > 0
+        ? `Please read ${announceBanner.firstTitle} and ${extraCount} more ${
+            extraCount === 1 ? 'file' : 'files'
+          } before ${dayName}'s class.`
+        : `Please read this before ${dayName}'s class.`;
+
+    navigate('/announcements/new', {
+      state: {
+        prefill: {
+          title: `${announceBanner.firstTitle} is up`,
+          body: bodyText,
+          attachedMaterialId: announceBanner.firstId,
+          eventAt: announceBanner.neededBy,
+        },
+      },
+    });
   };
 
   const nextWeekNumber =
@@ -206,16 +306,22 @@ export default function ProfessorModulesView({ course }) {
             No modules yet
           </h2>
           <p className="mt-2 text-base text-ink-soft">
-            Create the first module for this course, then add your readings,
-            slides, and videos.
+            Reuse modules from a previous term as drafts, or create a new module
+            from scratch.
           </p>
-          <div className="mt-6">
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Button
               variant="primary"
+              onClick={() => setReusePanelOpen(true)}
+            >
+              Start from a previous term
+            </Button>
+            <Button
+              variant="secondary"
               icon={Plus}
               onClick={() => setNewModuleOpen(true)}
             >
-              Create module
+              Create a module
             </Button>
           </div>
         </Card>
@@ -226,6 +332,16 @@ export default function ProfessorModulesView({ course }) {
             defaultNumber={nextWeekNumber}
             onClose={() => setNewModuleOpen(false)}
             onCreate={handleCreateModule}
+          />
+        )}
+
+        {reusePanelOpen && (
+          <ReuseTermPanel
+            isOpen={reusePanelOpen}
+            data={data}
+            targetCourse={course}
+            onClose={() => setReusePanelOpen(false)}
+            onConfirmCopy={handleConfirmCopy}
           />
         )}
       </section>
@@ -263,6 +379,126 @@ export default function ProfessorModulesView({ course }) {
         }
       />
 
+      {copyBanner && (
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-mint px-4 py-3 text-ink"
+        >
+          <p className="text-base font-bold">
+            {copyBanner.copiedFilesCount} files added as drafts to {course.code}
+            {course.section ? ` Section ${course.section}` : ''}. Review them,
+            then publish.
+          </p>
+          <div className="flex items-center gap-3">
+            {copyBanner.firstModuleId && (
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById(
+                    `prof-mod-${copyBanner.firstModuleId}`
+                  );
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="min-h-[44px] text-sm font-bold text-ink underline"
+              >
+                Go to first copied module
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Dismiss copy confirmation"
+              onClick={() => setCopyBanner(null)}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-card"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {announceBanner && (
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-yellow-tint px-4 py-3"
+        >
+          <p className="text-base font-bold text-ink">
+            {announceBanner.count === 1
+              ? `${announceBanner.firstTitle} is published for ${formatWeekdayName(
+                  announceBanner.neededBy
+                )}'s class.`
+              : `${announceBanner.firstTitle} and ${
+                  announceBanner.count - 1
+                } more ${
+                  announceBanner.count - 1 === 1 ? 'file' : 'files'
+                } are published for ${formatWeekdayName(
+                  announceBanner.neededBy
+                )}'s class.`}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={handleAnnounceAdded}>
+              Announce to students
+            </Button>
+            <button
+              type="button"
+              aria-label="Dismiss announcement suggestion"
+              onClick={() => setAnnounceBanner(null)}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-card"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {nextClass.meeting && (
+        <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 py-3.5">
+          {nextClass.items.length > 0 ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-base font-bold text-ink">
+                  Next class {formatWeekdayShortTime(nextClass.meeting.start)}:{' '}
+                  {nextClass.readyCount}{' '}
+                  {nextClass.readyCount === 1 ? 'file' : 'files'} ready,{' '}
+                  {nextClass.draftCount} draft. Announcement{' '}
+                  {data.announcements.some(
+                    (a) =>
+                      a.courseId === course.id &&
+                      a.status === 'sent' &&
+                      (a.neededBy || a.eventAt) ===
+                        nextClass.meeting.start.toISOString()
+                  )
+                    ? 'sent.'
+                    : 'not sent.'}
+                </span>
+              </div>
+              <Link
+                to="/calendar"
+                className="inline-flex min-h-[44px] items-center text-sm font-bold text-ink underline"
+              >
+                See in calendar
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="text-base text-ink-soft">
+                Nothing is set for {formatWeekdayName(nextClass.meeting.start)}
+                &apos;s class yet.
+              </p>
+              <Button
+                variant="secondary"
+                icon={Plus}
+                onClick={() => {
+                  setAddTargetModuleId(currentMod?.id ?? modules[0]?.id ?? null);
+                  setAddMaterialOpen(true);
+                }}
+              >
+                Add material
+              </Button>
+            </>
+          )}
+        </Card>
+      )}
+
       <TriageStrip stats={stats} />
 
       <div className="mb-3 flex items-center justify-end gap-4">
@@ -288,6 +524,7 @@ export default function ProfessorModulesView({ course }) {
           return (
             <ProfessorModuleCard
               key={mod.id}
+              cardId={`prof-mod-${mod.id}`}
               module={mod}
               materials={mats}
               isCurrentWeek={mod.number === course.currentWeek}
@@ -306,6 +543,7 @@ export default function ProfessorModulesView({ course }) {
               onDelete={deleteMaterial}
               onRetry={handleRetryUpload}
               onCancelUpload={handleCancelUpload}
+              onChangeDate={setChangeDateMaterial}
               onAddMaterialToModule={(targetId) => {
                 setAddTargetModuleId(targetId);
                 setAddMaterialOpen(true);
@@ -339,11 +577,24 @@ export default function ProfessorModulesView({ course }) {
       {addMaterialOpen && (
         <AddMaterialPanel
           isOpen={addMaterialOpen}
+          course={course}
           modules={modules}
           defaultModuleId={addTargetModuleId ?? currentMod?.id ?? modules[0]?.id}
           onClose={() => setAddMaterialOpen(false)}
           onSubmitFiles={handleSubmitFiles}
           onSubmitLink={handleSubmitLink}
+        />
+      )}
+
+      {changeDateMaterial && (
+        <ChangeDateDialog
+          material={changeDateMaterial}
+          course={course}
+          onSave={(id, nextNeededBy) => {
+            updateMaterial(id, { neededBy: nextNeededBy });
+            setChangeDateMaterial(null);
+          }}
+          onClose={() => setChangeDateMaterial(null)}
         />
       )}
 

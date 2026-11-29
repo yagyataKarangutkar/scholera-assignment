@@ -1,15 +1,23 @@
 import { useRef, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
-import { BookOpen, Info, Megaphone } from 'lucide-react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { BookOpen, Calendar, Info, LayoutGrid, Megaphone } from 'lucide-react';
 import Button from '../components/Button';
 import { useDialogA11y } from '../components/modules/useDialogA11y';
 import { useAppState } from '../hooks/useAppState';
 import { useData } from '../hooks/useData';
 import { unreadCount } from '../utils/selectors';
 
-const navItems = [
+const desktopNavItems = [
+  { to: '/courses', label: 'Courses', icon: LayoutGrid },
   { to: '/modules', label: 'Modules', icon: BookOpen },
   { to: '/announcements', label: 'Announcements', icon: Megaphone },
+  { to: '/calendar', label: 'Calendar', icon: Calendar },
+];
+
+const mobileTabItems = [
+  { to: '/modules', label: 'Modules', icon: BookOpen },
+  { to: '/announcements', label: 'Announcements', icon: Megaphone },
+  { to: '/calendar', label: 'Calendar', icon: Calendar },
 ];
 
 function CourseSelect({ id, className = '' }) {
@@ -23,6 +31,11 @@ function CourseSelect({ id, className = '' }) {
       aria-label="Select course"
       className={`min-h-[44px] w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-base text-ink transition-colors hover:bg-page ${className}`}
     >
+      {!courseId && (
+        <option value="" disabled>
+          Select a course…
+        </option>
+      )}
       {courses.map((item) => (
         <option key={item.id} value={item.id}>
           {item.label}
@@ -115,10 +128,11 @@ export function ResetDemoDialog({ isOpen, onConfirm, onClose }) {
 export default function AppLayout() {
   const { role, courseId } = useAppState();
   const { data, resetData } = useData();
+  const location = useLocation();
   const [resetOpen, setResetOpen] = useState(false);
 
   const studentUnread =
-    role === 'Student' ? unreadCount(data, courseId) : 0;
+    role === 'Student' && courseId ? unreadCount(data, courseId) : 0;
 
   return (
     <div className="min-h-screen bg-page text-ink">
@@ -145,19 +159,20 @@ export default function AppLayout() {
         </div>
 
         <nav aria-label="Course navigation" className="flex-1 space-y-1.5 px-3 py-2">
-          {navItems.map(({ to, label, icon: Icon }) => {
+          {desktopNavItems.map(({ to, label, icon: Icon }) => {
             const showUnread = to === '/announcements' && studentUnread > 0;
+            const forceCoursesActive =
+              to === '/courses' && location.pathname === '/';
             return (
               <NavLink
                 key={to}
                 to={to}
-                className={({ isActive }) =>
-                  `flex items-center justify-between gap-2 rounded-full px-[14px] py-[10px] text-base font-semibold transition-colors ${
-                    isActive
-                      ? 'bg-ink text-white'
-                      : 'text-ink hover:bg-page'
-                  }`
-                }
+                className={({ isActive }) => {
+                  const active = isActive || forceCoursesActive;
+                  return `flex items-center justify-between gap-2 rounded-full px-[14px] py-[10px] text-base font-semibold transition-colors ${
+                    active ? 'bg-ink text-white' : 'text-ink hover:bg-page'
+                  }`;
+                }}
               >
                 <span className="flex items-center gap-3">
                   <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -213,6 +228,18 @@ export default function AppLayout() {
           <RoleSwitcher compact />
         </div>
         <div className="mt-2.5 flex items-center gap-2">
+          <NavLink
+            to="/courses"
+            className={({ isActive }) => {
+              const active = isActive || location.pathname === '/';
+              return `inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3 text-sm font-bold transition-colors ${
+                active ? 'bg-ink text-white' : 'bg-card text-ink hover:bg-page'
+              }`;
+            }}
+          >
+            <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Courses</span>
+          </NavLink>
           <div className="min-w-0 flex-1">
             <CourseSelect id="mobile-course-select" />
           </div>
@@ -243,12 +270,12 @@ export default function AppLayout() {
         </div>
       </main>
 
-      {/* Mobile bottom tab bar (at least 60px tall) */}
+      {/* Mobile bottom tab bar (Modules, Announcements, Calendar) */}
       <nav
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-card lg:hidden"
       >
-        {navItems.map(({ to, label, icon: Icon }) => {
+        {mobileTabItems.map(({ to, label, icon: Icon }) => {
           const showUnread = to === '/announcements' && studentUnread > 0;
           return (
             <NavLink

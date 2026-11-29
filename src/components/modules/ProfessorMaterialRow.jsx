@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, MoreVertical } from 'lucide-react';
+import { AlertTriangle, Calendar, MoreVertical } from 'lucide-react';
 import Button from '../Button';
 import FileTile from '../FileTile';
 import StatusChip from '../StatusChip';
-import { formatRelativeDate } from '../../utils/dates';
+import { formatNeededByDate, formatRelativeDate } from '../../utils/dates';
 import { formatSize } from '../../utils/files';
 
 const TYPE_LABELS = {
@@ -22,6 +22,7 @@ export default function ProfessorMaterialRow({
   onDelete,
   onRetry,
   onCancelUpload,
+  onChangeDate,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -145,6 +146,12 @@ export default function ProfessorMaterialRow({
               : ''}
             {isDraft ? ' · Only you can see this' : ''}
           </p>
+          {material.neededBy && (
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-soft">
+              <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Needed by {formatNeededByDate(material.neededBy)}</span>
+            </p>
+          )}
         </div>
       </div>
 
@@ -209,6 +216,17 @@ export default function ProfessorMaterialRow({
                   className="flex min-h-[44px] w-full items-center px-4 text-left text-sm font-semibold text-ink hover:bg-page"
                 >
                   {isDraft ? 'Publish' : 'Unpublish'}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onChangeDate(material);
+                  }}
+                  className="flex min-h-[44px] w-full items-center px-4 text-left text-sm font-semibold text-ink hover:bg-page"
+                >
+                  Change date
                 </button>
                 <button
                   type="button"

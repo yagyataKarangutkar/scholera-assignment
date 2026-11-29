@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, ChevronDown, ChevronRight, Search, X } from 'lucide-react';
+import {
+  BookOpen,
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  MessageSquare,
+  Search,
+  X,
+} from 'lucide-react';
 import Button from '../Button';
 import Card from '../Card';
 import FilePreview from '../FilePreview';
@@ -7,12 +16,21 @@ import FileTile from '../FileTile';
 import PageHeader from '../PageHeader';
 import StatusChip from '../StatusChip';
 import WeekBadge from '../WeekBadge';
+import AskAboutFilePanel from './AskAboutFilePanel';
 import { useData } from '../../hooks/useData';
-import { formatRelativeDate } from '../../utils/dates';
+import {
+  formatMonthDay,
+  formatNeededByDate,
+  formatRelativeDate,
+  formatTime,
+  formatWeekdayName,
+} from '../../utils/dates';
 import {
   courseStats,
   currentWeekModule,
+  isDueSoonUnopened,
   isNewForStudent,
+  itemsForNextClass,
   materialsForModule,
   modulesForCourse,
   searchMaterials,
@@ -55,11 +73,12 @@ function HighlightedText({ text, query }) {
 }
 
 export default function StudentModulesView({ course }) {
-  const { data, markMaterialOpened } = useData();
+  const { data, markMaterialOpened, toggleMaterialDone } = useData();
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [expandedIds, setExpandedIds] = useState(new Set());
   const [previewMaterial, setPreviewMaterial] = useState(null);
+  const [askMaterial, setAskMaterial] = useState(null);
 
   useEffect(() => {
     setQuery('');
@@ -80,19 +99,50 @@ export default function StudentModulesView({ course }) {
     [data, course.id]
   );
 
+  const nextClass = useMemo(
+    () => itemsForNextClass(data, course.id, 'Student', data.studentState),
+    [data, course.id]
+  );
+
   const currentMod = useMemo(() => {
     const mod = currentWeekModule(data, course.id);
     return mod && mod.status === 'published' ? mod : null;
   }, [data, course.id]);
 
+  const nextClassItems = useMemo(
+    () =>
+      [...nextClass.items]
+        .sort(
+          (a, b) =>
+            new Date(a.neededBy).getTime() - new Date(b.neededBy).getTime()
+        )
+        .slice(0, 5),
+    [nextClass.items]
+  );
+
+  const nextClassIds = useMemo(
+    () => new Set(nextClassItems.map((m) => m.id)),
+    [nextClassItems]
+  );
+
   const thisWeekMaterials = useMemo(
-    () => (currentMod ? materialsForModule(data, currentMod.id, 'Student') : []),
-    [data, currentMod]
+    () =>
+      currentMod
+        ? materialsForModule(data, currentMod.id, 'Student').filter(
+            (m) => !nextClassIds.has(m.id)
+          )
+        : [],
+    [data, currentMod, nextClassIds]
   );
 
   const moduleById = useMemo(
     () => new Map(modules.map((m) => [m.id, m])),
     [modules]
+  );
+
+  const doneSet = useMemo(
+    () => new Set(data.studentState?.doneMaterialIds ?? []),
+    [data.studentState]
   );
 
   const isSearching = query.trim().length > 0 || typeFilter !== 'all';
@@ -259,30 +309,69 @@ export default function StudentModulesView({ course }) {
         </div>
       ) : (
         <>
-          {currentMod && (
-            <div className="rounded-2xl border border-line bg-yellow-tint p-4 sm:p-5">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-extrabold text-ink">
-                  This week · Week {currentMod.number}: {currentMod.title}
-                </h2>
-                <span className="text-sm font-semibold text-ink-soft">
-                  {thisWeekMaterials.length}{' '}
-                  {thisWeekMaterials.length === 1 ? 'item' : 'items'}
-                </span>
-              </div>
+          {/* For your next class strip */}
+          {nextClass.meeting &&
+            (nextClass.items.length > 0 ? (
+              <div className="rounded-2xl border border-line bg-yellow-tint p-4 sm:p-5">
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h2 className="text-lg font-extrabold text-ink">
+                      For {formatWeekdayName(nextClass.meeting.start)}&apos;s
+                      class
+                    </h2>
+                    <p className="text-sm font-semibold text-ink-soft">
+                      {formatMonthDay(nextClass.meeting.start)} ·{' '}
+                      {formatTime(nextClass.meeting.start)}
+                      {nextClass.meeting.room
+                        ? ` · ${nextClass.meeting.room}`
+                        : ''}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-bold text-ink">
+                      {nextClass.doneCount} of {nextClass.items.length} done
+                    </p>
+                    <div className="mt-1 h-1.5 w-28 overflow-hidden rounded-full bg-line">
+                      <div
+                        className="h-full rounded-full bg-ink transition-all"
+                        style={{
+                          width: `${Math.round(
+                            (nextClass.doneCount / nextClass.items.length) * 100
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
 
-              {thisWeekMaterials.length === 0 ? (
-                <p className="text-base text-ink-soft">No materials yet.</p>
-              ) : (
                 <div className="space-y-2.5">
-                  {thisWeekMaterials.map((mat) => {
-                    const isNew = isNewForStudent(mat, data.studentState);
+                  {nextClassItems.map((mat) => {
+                    const isDone = doneSet.has(mat.id);
+                    const dueSoon = isDueSoonUnopened(mat, data.studentState);
                     return (
                       <div
                         key={mat.id}
-                        className="flex min-h-[60px] flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-3"
+                        className="flex min-h-[60px] flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card px-3 py-2.5 sm:px-4"
                       >
-                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={isDone}
+                            aria-label={`Mark ${mat.title} as done`}
+                            onClick={() => toggleMaterialDone(mat.id)}
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                          >
+                            <span
+                              className={`flex h-6 w-6 items-center justify-center rounded-md border-2 transition-colors ${
+                                isDone
+                                  ? 'border-ink bg-ink text-white'
+                                  : 'border-line-strong bg-card text-transparent'
+                              }`}
+                            >
+                              <Check className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                          </button>
                           <FileTile />
                           <div className="min-w-0">
                             <p className="truncate text-base font-semibold text-ink">
@@ -291,10 +380,34 @@ export default function StudentModulesView({ course }) {
                             <p className="text-sm text-ink-soft">
                               {TYPE_LABELS[mat.type] ?? 'Document'}
                             </p>
+                            {mat.neededBy && (
+                              <p className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-soft">
+                                <Calendar
+                                  className="h-3.5 w-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  Needed by {formatNeededByDate(mat.neededBy)}
+                                </span>
+                              </p>
+                            )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-2.5">
-                          {isNew && <StatusChip status="new" />}
+
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                          {dueSoon && !isDone && (
+                            <StatusChip status="new" label="Due soon" />
+                          )}
+                          {isDone && (
+                            <StatusChip status="published" label="Done" />
+                          )}
+                          <Button
+                            variant="secondary"
+                            icon={MessageSquare}
+                            onClick={() => setAskMaterial(mat)}
+                          >
+                            Ask about this file
+                          </Button>
                           <Button
                             variant="secondary"
                             onClick={() => handleOpenMaterial(mat)}
@@ -306,7 +419,65 @@ export default function StudentModulesView({ course }) {
                     );
                   })}
                 </div>
-              )}
+              </div>
+            ) : (
+              <p className="text-base text-ink-soft">
+                Nothing to prepare for{' '}
+                {formatWeekdayName(nextClass.meeting.start)}&apos;s class.
+              </p>
+            ))}
+
+          {currentMod && thisWeekMaterials.length > 0 && (
+            <div className="rounded-2xl border border-line bg-yellow-tint p-4 sm:p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-extrabold text-ink">
+                  This week · Week {currentMod.number}: {currentMod.title}
+                </h2>
+                <span className="text-sm font-semibold text-ink-soft">
+                  {thisWeekMaterials.length}{' '}
+                  {thisWeekMaterials.length === 1 ? 'item' : 'items'}
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {thisWeekMaterials.map((mat) => {
+                  const isNew = isNewForStudent(mat, data.studentState);
+                  return (
+                    <div
+                      key={mat.id}
+                      className="flex min-h-[60px] flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-3"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <FileTile />
+                        <div className="min-w-0">
+                          <p className="truncate text-base font-semibold text-ink">
+                            {mat.title}
+                          </p>
+                          <p className="text-sm text-ink-soft">
+                            {TYPE_LABELS[mat.type] ?? 'Document'}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+                        {isNew && <StatusChip status="new" />}
+                        <Button
+                          variant="secondary"
+                          icon={MessageSquare}
+                          onClick={() => setAskMaterial(mat)}
+                        >
+                          Ask about this file
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={() => handleOpenMaterial(mat)}
+                        >
+                          Open
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -363,7 +534,10 @@ export default function StudentModulesView({ course }) {
                   </button>
 
                   {isExpanded && (
-                    <div id={panelId} className="divide-y divide-line border-t border-line">
+                    <div
+                      id={panelId}
+                      className="divide-y divide-line border-t border-line"
+                    >
                       {mats.length === 0 ? (
                         <p className="px-4 py-4 text-base text-ink-soft">
                           No materials yet.
@@ -371,6 +545,10 @@ export default function StudentModulesView({ course }) {
                       ) : (
                         mats.map((mat) => {
                           const isNew = isNewForStudent(mat, data.studentState);
+                          const dueSoon = isDueSoonUnopened(
+                            mat,
+                            data.studentState
+                          );
                           return (
                             <div
                               key={mat.id}
@@ -386,10 +564,33 @@ export default function StudentModulesView({ course }) {
                                     {TYPE_LABELS[mat.type] ?? 'Document'} ·{' '}
                                     {formatRelativeDate(mat.addedAt)}
                                   </p>
+                                  {mat.neededBy && (
+                                    <p className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-soft">
+                                      <Calendar
+                                        className="h-3.5 w-3.5 shrink-0"
+                                        aria-hidden="true"
+                                      />
+                                      <span>
+                                        Needed by{' '}
+                                        {formatNeededByDate(mat.neededBy)}
+                                      </span>
+                                    </p>
+                                  )}
                                 </div>
                               </div>
-                              <div className="flex items-center gap-2.5">
-                                {isNew && <StatusChip status="new" />}
+                              <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+                                {dueSoon ? (
+                                  <StatusChip status="new" label="Due soon" />
+                                ) : (
+                                  isNew && <StatusChip status="new" />
+                                )}
+                                <Button
+                                  variant="secondary"
+                                  icon={MessageSquare}
+                                  onClick={() => setAskMaterial(mat)}
+                                >
+                                  Ask about this file
+                                </Button>
                                 <Button
                                   variant="secondary"
                                   onClick={() => handleOpenMaterial(mat)}
@@ -424,7 +625,15 @@ export default function StudentModulesView({ course }) {
             : ''
         }
         onClose={() => setPreviewMaterial(null)}
+        onAskAboutFile={(mat) => setAskMaterial(mat)}
       />
+
+      {askMaterial && (
+        <AskAboutFilePanel
+          material={askMaterial}
+          onClose={() => setAskMaterial(null)}
+        />
+      )}
     </section>
   );
 }

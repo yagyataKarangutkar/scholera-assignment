@@ -1,9 +1,11 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { DataProvider } from './hooks/useData';
 import { AppStateProvider } from './hooks/useAppState';
 import AppLayout from './layouts/AppLayout';
+import CoursesPage from './pages/CoursesPage';
 import ModulesPage from './pages/ModulesPage';
 import AnnouncementsPage from './pages/AnnouncementsPage';
+import CalendarPage from './pages/CalendarPage';
 import AboutPage from './pages/AboutPage';
 
 export default function App() {
@@ -12,7 +14,8 @@ export default function App() {
       <AppStateProvider>
         <Routes>
           <Route element={<AppLayout />}>
-            <Route path="/" element={<Navigate to="/modules" replace />} />
+            <Route path="/" element={<CoursesPage />} />
+            <Route path="/courses" element={<CoursesPage />} />
             <Route path="/modules" element={<ModulesPage />} />
             <Route path="/announcements" element={<AnnouncementsPage />} />
             <Route
@@ -27,6 +30,7 @@ export default function App() {
               path="/announcements/:id/edit"
               element={<AnnouncementsPage mode="edit" />}
             />
+            <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/about" element={<AboutPage />} />
           </Route>
         </Routes>

@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
 import { Link2, Upload, X } from 'lucide-react';
 import Button from '../Button';
+import DateSelectField from '../DateSelectField';
 import { useDialogA11y } from './useDialogA11y';
 import { formatSize, typeFromFileName } from '../../utils/files';
+import { upcomingMeetings } from '../../utils/selectors';
 
 export default function AddMaterialPanel({
   isOpen,
+  course,
   modules,
   defaultModuleId,
   onClose,
@@ -14,10 +17,14 @@ export default function AddMaterialPanel({
 }) {
   const panelRef = useRef(null);
   const fileInputRef = useRef(null);
+  const defaultNeededBy =
+    upcomingMeetings(course, 1, new Date())[0]?.start.toISOString() ?? null;
+
   const [mode, setMode] = useState('files');
   const [moduleId, setModuleId] = useState(
     defaultModuleId || modules[0]?.id || ''
   );
+  const [neededBy, setNeededBy] = useState(defaultNeededBy);
   const [queuedFiles, setQueuedFiles] = useState([]);
   const [linkTitle, setLinkTitle] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
@@ -51,6 +58,7 @@ export default function AddMaterialPanel({
       onSubmitFiles({
         moduleId,
         status,
+        neededBy,
         items: queuedFiles.map((item) => ({
           file: item.file,
           title: item.title.trim() || item.file.name,
@@ -63,6 +71,7 @@ export default function AddMaterialPanel({
       onSubmitLink({
         moduleId,
         status,
+        neededBy,
         title: linkTitle.trim(),
         url: linkUrl.trim(),
       });
@@ -124,6 +133,14 @@ export default function AddMaterialPanel({
               ))}
             </select>
           </div>
+
+          <DateSelectField
+            id="material-needed-by"
+            label="Needed by"
+            course={course}
+            value={neededBy}
+            onChange={setNeededBy}
+          />
 
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold text-ink-soft">

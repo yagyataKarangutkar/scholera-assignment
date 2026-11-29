@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Megaphone } from 'lucide-react';
+import { ArrowLeft, Calendar, Megaphone } from 'lucide-react';
 import Button from '../Button';
 import Card from '../Card';
 import FilePreview from '../FilePreview';
 import PageHeader from '../PageHeader';
 import AnnouncementReadingCard from './AnnouncementReadingCard';
 import { useData } from '../../hooks/useData';
-import { formatRelativeDate } from '../../utils/dates';
+import { formatNeededByDate, formatRelativeDate } from '../../utils/dates';
 import { announcementsForRole, unreadCount } from '../../utils/selectors';
 
 export default function StudentAnnouncementsView({ course, selectedId }) {
@@ -175,6 +175,18 @@ export default function StudentAnnouncementsView({ course, selectedId }) {
                     <p className="mt-1 line-clamp-2 text-sm text-ink-soft">
                       {ann.body}
                     </p>
+                    {(ann.neededBy || ann.eventAt) && (
+                      <p className="mt-1.5 flex items-center gap-1.5 text-sm text-ink-soft">
+                        <Calendar
+                          className="h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          Needed by{' '}
+                          {formatNeededByDate(ann.neededBy || ann.eventAt)}
+                        </span>
+                      </p>
+                    )}
                   </div>
                 </button>
               );

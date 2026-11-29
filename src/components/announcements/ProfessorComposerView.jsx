@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, X } from 'lucide-react';
 import Button from '../Button';
 import Card from '../Card';
+import DateSelectField from '../DateSelectField';
 import FileTile from '../FileTile';
 import PageHeader from '../PageHeader';
 import AnnouncementReadingCard from './AnnouncementReadingCard';
@@ -11,6 +12,7 @@ import ProfessorAnnouncementStatusPanel from './ProfessorAnnouncementStatusPanel
 import { useAppState } from '../../hooks/useAppState';
 import { useData } from '../../hooks/useData';
 import { formatDateTime } from '../../utils/dates';
+import { upcomingMeetings } from '../../utils/selectors';
 
 function defaultFutureDateTime() {
   const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -22,6 +24,8 @@ function defaultFutureDateTime() {
 
 export default function ProfessorComposerView({ course, existingAnnouncement }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const prefill = !existingAnnouncement ? location.state?.prefill : null;
   const { setRole } = useAppState();
   const {
     data,
@@ -51,10 +55,24 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
     return defaultFutureDateTime();
   }, [existingAnnouncement]);
 
-  const [title, setTitle] = useState(existingAnnouncement?.title ?? '');
-  const [body, setBody] = useState(existingAnnouncement?.body ?? '');
+  const [title, setTitle] = useState(
+    existingAnnouncement?.title ?? prefill?.title ?? ''
+  );
+  const [body, setBody] = useState(
+    existingAnnouncement?.body ?? prefill?.body ?? ''
+  );
   const [attachedMaterialId, setAttachedMaterialId] = useState(
-    existingAnnouncement?.attachedMaterialId ?? ''
+    existingAnnouncement?.attachedMaterialId ??
+      prefill?.attachedMaterialId ??
+      ''
+  );
+  const defaultNextClassIso =
+    upcomingMeetings(course, 1, new Date())[0]?.start.toISOString() ?? null;
+
+  const [eventAt, setEventAt] = useState(
+    existingAnnouncement
+      ? existingAnnouncement.neededBy ?? existingAnnouncement.eventAt ?? null
+      : prefill?.eventAt ?? defaultNextClassIso
   );
   const [when, setWhen] = useState(
     existingAnnouncement?.status === 'scheduled' ? 'schedule' : 'now'
@@ -182,6 +200,8 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
       title: title.trim(),
       body: body.trim(),
       attachedMaterialId: attachedMaterialId || null,
+      neededBy: eventAt || null,
+      eventAt: eventAt || null,
       audienceCount: course.studentCount,
       authorName: course.professorName,
     };
@@ -236,6 +256,7 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
     authorName: course.professorName,
     audienceCount: course.studentCount,
     attachedMaterialId: attachedMaterialId || null,
+    eventAt: eventAt || null,
     sentAt: null,
   };
 
@@ -345,7 +366,16 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
               <select
                 id="ann-attachment"
                 value={attachedMaterialId}
-                onChange={(e) => setAttachedMaterialId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setAttachedMaterialId(nextId);
+                  if (nextId && !eventAt) {
+                    const mat = publishedMaterials.find((m) => m.id === nextId);
+                    if (mat?.neededBy) {
+                      setEventAt(mat.neededBy);
+                    }
+                  }
+                }}
                 className="min-h-[44px] w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-base text-ink"
               >
                 <option value="">None</option>
@@ -357,6 +387,14 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
               </select>
             )}
           </div>
+
+          <DateSelectField
+            id="ann-event-at"
+            label="Needed by (optional)"
+            course={course}
+            value={eventAt}
+            onChange={setEventAt}
+          />
 
           <div className="text-sm font-semibold text-ink">
             To: All {course.studentCount} students in {course.code}

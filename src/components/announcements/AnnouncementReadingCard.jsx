@@ -1,8 +1,9 @@
+import { Calendar } from 'lucide-react';
 import Button from '../Button';
 import Card from '../Card';
 import FileTile from '../FileTile';
 import StatusChip from '../StatusChip';
-import { formatRelativeDate } from '../../utils/dates';
+import { formatNeededByDate, formatRelativeDate } from '../../utils/dates';
 
 export default function AnnouncementReadingCard({
   announcement,
@@ -25,7 +26,22 @@ export default function AnnouncementReadingCard({
 
   return (
     <Card className="space-y-4">
-      {isUnread && <StatusChip status="new" />}
+      {(isUnread || announcement.neededBy || announcement.eventAt) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {isUnread && <StatusChip status="new" />}
+          {(announcement.neededBy || announcement.eventAt) && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-[13px] font-bold leading-none text-ink">
+              <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                Needed by{' '}
+                {formatNeededByDate(
+                  announcement.neededBy || announcement.eventAt
+                )}
+              </span>
+            </span>
+          )}
+        </div>
+      )}
 
       <div>
         <h2 className="text-[28px] font-extrabold leading-[1.2] text-ink">

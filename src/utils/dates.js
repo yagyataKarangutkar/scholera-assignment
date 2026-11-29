@@ -17,7 +17,21 @@ const dateTimeFormatter = new Intl.DateTimeFormat('en-US', {
   hour12: false,
 });
 
-function isSameCalendarDay(a, b) {
+const weekdayShortDateFormatter = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+});
+
+const weekdayLongFormatter = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+});
+
+const weekdayShortFormatter = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+});
+
+export function isSameCalendarDay(a, b) {
   return (
     a.getFullYear() === b.getFullYear() &&
     a.getMonth() === b.getMonth() &&
@@ -49,4 +63,66 @@ export function formatDateTime(iso) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   return dateTimeFormatter.format(date);
+}
+
+export function formatTime(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return timeFormatter.format(date);
+}
+
+export function formatMonthDay(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return shortDateFormatter.format(date);
+}
+
+export function formatWeekdayShortDate(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return weekdayShortDateFormatter.format(date);
+}
+
+export function formatWeekdayTime(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${weekdayShortDateFormatter.format(date)} · ${timeFormatter.format(date)}`;
+}
+
+export function formatWeekdayShortTime(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${weekdayShortFormatter.format(date)} ${timeFormatter.format(date)}`;
+}
+
+export function formatWeekdayName(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return weekdayLongFormatter.format(date);
+}
+
+const neededByFormatter = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+});
+
+export function formatNeededByDate(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return neededByFormatter.format(date).replace(',', '');
+}
+
+export function formatWeekRangeLabel(startDate, endDate) {
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return '';
+  return `${shortDateFormatter.format(start)} – ${shortDateFormatter.format(end)}`;
 }

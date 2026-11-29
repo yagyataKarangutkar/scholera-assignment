@@ -9,21 +9,29 @@ import { DATA_VERSION, STORAGE_KEY } from '../data/schema';
 import { createSeedData } from '../data/seed';
 import { clearFiles, deleteFile } from '../utils/fileStore';
 import { makeId } from '../utils/ids';
+import { getCopyPreview, shiftIsoByDays } from '../utils/selectors';
 
 const DataContext = createContext(null);
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 
 function isValidData(value) {
   return (
     value &&
     typeof value === 'object' &&
     value.version === DATA_VERSION &&
+    typeof value.seededAt === 'string' &&
+    typeof value.userEdited === 'boolean' &&
     Array.isArray(value.courses) &&
+    value.memberships &&
+    Array.isArray(value.memberships.Professor) &&
+    Array.isArray(value.memberships.Student) &&
     Array.isArray(value.modules) &&
     Array.isArray(value.materials) &&
     Array.isArray(value.announcements) &&
     value.studentState &&
     Array.isArray(value.studentState.readAnnouncementIds) &&
-    Array.isArray(value.studentState.openedMaterialIds)
+    Array.isArray(value.studentState.openedMaterialIds) &&
+    Array.isArray(value.studentState.doneMaterialIds)
   );
 }
 
@@ -75,6 +83,13 @@ function loadInitialData() {
     if (!isValidData(parsed)) {
       return normalizeOnLoad(createSeedData());
     }
+    const seededMs = new Date(parsed.seededAt).getTime();
+    if (
+      !parsed.userEdited &&
+      (Number.isNaN(seededMs) || Date.now() - seededMs > TWENTY_FOUR_HOURS_MS)
+    ) {
+      return normalizeOnLoad(createSeedData());
+    }
     return normalizeOnLoad(parsed);
   } catch {
     return normalizeOnLoad(createSeedData());
@@ -104,6 +119,7 @@ export function DataProvider({ children }) {
     };
     setData((prev) => ({
       ...prev,
+      userEdited: true,
       modules: [...prev.modules, newModule],
     }));
     return id;
@@ -119,6 +135,7 @@ export function DataProvider({ children }) {
       sizeKb = 0,
       url = null,
       status = 'published',
+      neededBy = null,
       hasFile = false,
     }) => {
       const id = makeId();
@@ -134,10 +151,12 @@ export function DataProvider({ children }) {
         status,
         uploadState: 'uploading',
         addedAt: new Date().toISOString(),
+        neededBy,
         hasFile,
       };
       setData((prev) => ({
         ...prev,
+        userEdited: true,
         materials: [...prev.materials, newMaterial],
       }));
       return id;
@@ -148,6 +167,7 @@ export function DataProvider({ children }) {
   const updateMaterial = useCallback((id, patch) => {
     setData((prev) => ({
       ...prev,
+      userEdited: true,
       materials: prev.materials.map((mat) =>
         mat.id === id ? { ...mat, ...patch } : mat
       ),
@@ -157,6 +177,7 @@ export function DataProvider({ children }) {
   const setMaterialStatus = useCallback((id, status) => {
     setData((prev) => ({
       ...prev,
+      userEdited: true,
       materials: prev.materials.map((mat) =>
         mat.id === id ? { ...mat, status } : mat
       ),
@@ -167,10 +188,14 @@ export function DataProvider({ children }) {
     deleteFile(id);
     setData((prev) => ({
       ...prev,
+      userEdited: true,
       materials: prev.materials.filter((mat) => mat.id !== id),
       studentState: {
         ...prev.studentState,
         openedMaterialIds: prev.studentState.openedMaterialIds.filter(
+          (matId) => matId !== id
+        ),
+        doneMaterialIds: prev.studentState.doneMaterialIds.filter(
           (matId) => matId !== id
         ),
       },
@@ -190,6 +215,8 @@ export function DataProvider({ children }) {
         createdAt: new Date().toISOString(),
         scheduledFor: null,
         sentAt: null,
+        neededBy: fields.neededBy ?? fields.eventAt ?? null,
+        eventAt: fields.eventAt ?? fields.neededBy ?? null,
         audienceCount: fields.audienceCount ?? course?.studentCount ?? 0,
         deliveredCount: 0,
         openedCount: 0,
@@ -198,6 +225,7 @@ export function DataProvider({ children }) {
       };
       return {
         ...prev,
+        userEdited: true,
         announcements: [newAnnouncement, ...prev.announcements],
       };
     });
@@ -207,6 +235,7 @@ export function DataProvider({ children }) {
   const updateAnnouncement = useCallback((id, patch) => {
     setData((prev) => ({
       ...prev,
+      userEdited: true,
       announcements: prev.announcements.map((ann) =>
         ann.id === id ? { ...ann, ...patch } : ann
       ),
@@ -216,6 +245,7 @@ export function DataProvider({ children }) {
   const deleteAnnouncement = useCallback((id) => {
     setData((prev) => ({
       ...prev,
+      userEdited: true,
       announcements: prev.announcements.filter((ann) => ann.id !== id),
       studentState: {
         ...prev.studentState,
@@ -229,6 +259,7 @@ export function DataProvider({ children }) {
   const publishAnnouncement = useCallback((id) => {
     setData((prev) => ({
       ...prev,
+      userEdited: true,
       announcements: prev.announcements.map((ann) =>
         ann.id === id
           ? { ...ann, status: 'sending', scheduledFor: null }
@@ -242,6 +273,7 @@ export function DataProvider({ children }) {
       date instanceof Date ? date.toISOString() : String(date);
     setData((prev) => ({
       ...prev,
+      userEdited: true,
       announcements: prev.announcements.map((ann) =>
         ann.id === id
           ? { ...ann, status: 'scheduled', scheduledFor }
@@ -254,6 +286,7 @@ export function DataProvider({ children }) {
     const sentAt = new Date().toISOString();
     setData((prev) => ({
       ...prev,
+      userEdited: true,
       announcements: prev.announcements.map((ann) =>
         ann.id === id
           ? {
@@ -274,6 +307,7 @@ export function DataProvider({ children }) {
       }
       return {
         ...prev,
+        userEdited: true,
         studentState: {
           ...prev.studentState,
           readAnnouncementIds: [...prev.studentState.readAnnouncementIds, id],
@@ -289,9 +323,26 @@ export function DataProvider({ children }) {
       }
       return {
         ...prev,
+        userEdited: true,
         studentState: {
           ...prev.studentState,
           openedMaterialIds: [...prev.studentState.openedMaterialIds, id],
+        },
+      };
+    });
+  }, []);
+
+  const toggleMaterialDone = useCallback((id) => {
+    setData((prev) => {
+      const exists = prev.studentState.doneMaterialIds.includes(id);
+      return {
+        ...prev,
+        userEdited: true,
+        studentState: {
+          ...prev.studentState,
+          doneMaterialIds: exists
+            ? prev.studentState.doneMaterialIds.filter((matId) => matId !== id)
+            : [...prev.studentState.doneMaterialIds, id],
         },
       };
     });
@@ -316,7 +367,7 @@ export function DataProvider({ children }) {
         }
         return ann;
       });
-      return changed ? { ...prev, announcements } : prev;
+      return changed ? { ...prev, userEdited: true, announcements } : prev;
     });
   }, []);
 
@@ -325,6 +376,85 @@ export function DataProvider({ children }) {
     const fresh = createSeedData();
     setData(fresh);
   }, []);
+
+  const copyClassContent = useCallback(
+    ({ sourceClassId, targetClassId, moduleIds, newStartDate }) => {
+      let result = { firstModuleId: null, copiedFilesCount: 0, sourceLabel: '' };
+      setData((prev) => {
+        const sourceCourse = prev.courses.find((c) => c.id === sourceClassId);
+        if (!sourceCourse) return prev;
+
+        const preview = getCopyPreview({
+          data: prev,
+          sourceClassId,
+          targetClassId,
+          moduleIds,
+          newStartDate,
+        });
+
+        const sourceLabel = `${sourceCourse.code}${
+          sourceCourse.section ? ` Section ${sourceCourse.section}` : ''
+        }`;
+        const copiedFromNote = `Copied from ${sourceLabel}`;
+
+        const newModules = [];
+        const newMaterials = [];
+
+        for (const item of preview.items) {
+          if (!item.selected) continue;
+          const oldMod = item.module;
+          const newModId = makeId();
+          if (!result.firstModuleId) {
+            result.firstModuleId = newModId;
+          }
+
+          newModules.push({
+            id: newModId,
+            courseId: targetClassId,
+            number: oldMod.number,
+            title: oldMod.title,
+            status: 'draft',
+            createdAt: item.newDate || new Date().toISOString(),
+            copiedFrom: copiedFromNote,
+            copiedFromCourseId: sourceClassId,
+          });
+
+          const modMaterials = prev.materials.filter(
+            (m) => m.moduleId === oldMod.id
+          );
+          for (const mat of modMaterials) {
+            newMaterials.push({
+              ...mat,
+              id: makeId(),
+              courseId: targetClassId,
+              moduleId: newModId,
+              status: 'draft',
+              uploadState: mat.uploadState === 'failed' ? 'ready' : mat.uploadState,
+              addedAt:
+                shiftIsoByDays(mat.addedAt, preview.shiftDays) ||
+                new Date().toISOString(),
+              neededBy: shiftIsoByDays(mat.neededBy, preview.shiftDays),
+              sourceFileId: mat.hasFile
+                ? mat.sourceFileId || mat.id
+                : null,
+            });
+            result.copiedFilesCount += 1;
+          }
+        }
+
+        result.sourceLabel = sourceLabel;
+
+        return {
+          ...prev,
+          userEdited: true,
+          modules: [...prev.modules, ...newModules],
+          materials: [...prev.materials, ...newMaterials],
+        };
+      });
+      return result;
+    },
+    []
+  );
 
   useEffect(() => {
     const intervalId = setInterval(() => {
@@ -350,8 +480,10 @@ export function DataProvider({ children }) {
         completeAnnouncement,
         markAnnouncementRead,
         markMaterialOpened,
+        toggleMaterialDone,
         processScheduled,
         resetData,
+        copyClassContent,
       }}
     >
       {children}

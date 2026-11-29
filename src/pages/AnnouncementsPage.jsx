@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import ProfessorAnnouncementsList from '../components/announcements/ProfessorAnnouncementsList';
 import ProfessorComposerView from '../components/announcements/ProfessorComposerView';
 import StudentAnnouncementsView from '../components/announcements/StudentAnnouncementsView';
@@ -9,6 +9,10 @@ export default function AnnouncementsPage({ mode = 'list' }) {
   const { id } = useParams();
   const { role, currentCourse } = useAppState();
   const { data } = useData();
+
+  if (!currentCourse) {
+    return <Navigate to="/courses" replace />;
+  }
 
   if (role === 'Student') {
     return (

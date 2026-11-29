@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, ExternalLink, X } from 'lucide-react';
+import { Download, ExternalLink, MessageSquare, X } from 'lucide-react';
 import Button from './Button';
 import FileTile from './FileTile';
 import { useDialogA11y } from './modules/useDialogA11y';
@@ -15,7 +15,12 @@ const TYPE_LABELS = {
   document: 'Document',
 };
 
-export default function FilePreview({ material, moduleTitle, onClose }) {
+export default function FilePreview({
+  material,
+  moduleTitle,
+  onClose,
+  onAskAboutFile,
+}) {
   const dialogRef = useRef(null);
   const [fileUrl, setFileUrl] = useState(null);
   const [fileMime, setFileMime] = useState('');
@@ -34,7 +39,7 @@ export default function FilePreview({ material, moduleTitle, onClose }) {
     let createdUrl = null;
     setLoadingFile(true);
 
-    getFile(material.id).then((blob) => {
+    getFile(material.sourceFileId || material.id).then((blob) => {
       if (cancelled) return;
       setLoadingFile(false);
       if (blob) {
@@ -108,6 +113,22 @@ export default function FilePreview({ material, moduleTitle, onClose }) {
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
+
+        {onAskAboutFile && (
+          <div className="mt-4">
+            <Button
+              variant="secondary"
+              icon={MessageSquare}
+              onClick={() => {
+                const current = material;
+                onClose();
+                onAskAboutFile(current);
+              }}
+            >
+              Ask about this file
+            </Button>
+          </div>
+        )}
 
         <div className="mt-5 rounded-xl border border-line bg-page p-4">
           {material.type === 'link' && material.url ? (
