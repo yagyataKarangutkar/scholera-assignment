@@ -1,6 +1,11 @@
+import { useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { BookOpen, Megaphone, Info } from 'lucide-react';
+import { BookOpen, Info, Megaphone } from 'lucide-react';
+import Button from '../components/Button';
+import { useDialogA11y } from '../components/modules/useDialogA11y';
 import { useAppState } from '../hooks/useAppState';
+import { useData } from '../hooks/useData';
+import { unreadCount } from '../utils/selectors';
 
 const navItems = [
   { to: '/modules', label: 'Modules', icon: BookOpen },
@@ -63,7 +68,58 @@ function RoleSwitcher({ compact = false }) {
   );
 }
 
+export function ResetDemoDialog({ isOpen, onConfirm, onClose }) {
+  const dialogRef = useRef(null);
+  useDialogA11y(isOpen, onClose, dialogRef);
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reset-demo-title"
+        tabIndex={-1}
+        className="w-full max-w-md rounded-2xl border border-line bg-card p-6"
+      >
+        <h2
+          id="reset-demo-title"
+          className="text-xl font-extrabold text-ink"
+        >
+          Reset demo data?
+        </h2>
+        <p className="mt-2 text-base text-ink-soft">
+          This clears your changes and uploaded files and restores the original
+          sample courses.
+        </p>
+        <div className="mt-5 flex flex-wrap justify-end gap-2.5">
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={onConfirm}>
+            Reset data
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AppLayout() {
+  const { role, courseId } = useAppState();
+  const { data, resetData } = useData();
+  const [resetOpen, setResetOpen] = useState(false);
+
+  const studentUnread =
+    role === 'Student' ? unreadCount(data, courseId) : 0;
+
   return (
     <div className="min-h-screen bg-page text-ink">
       <a
@@ -89,40 +145,62 @@ export default function AppLayout() {
         </div>
 
         <nav aria-label="Course navigation" className="flex-1 space-y-1.5 px-3 py-2">
-          {navItems.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-full px-[14px] py-[10px] text-base font-semibold transition-colors ${
-                  isActive
-                    ? 'bg-ink text-white'
-                    : 'text-ink hover:bg-page'
-                }`
-              }
-            >
-              <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span>{label}</span>
-            </NavLink>
-          ))}
+          {navItems.map(({ to, label, icon: Icon }) => {
+            const showUnread = to === '/announcements' && studentUnread > 0;
+            return (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  `flex items-center justify-between gap-2 rounded-full px-[14px] py-[10px] text-base font-semibold transition-colors ${
+                    isActive
+                      ? 'bg-ink text-white'
+                      : 'text-ink hover:bg-page'
+                  }`
+                }
+              >
+                <span className="flex items-center gap-3">
+                  <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>{label}</span>
+                </span>
+                {showUnread && (
+                  <span
+                    aria-label={`${studentUnread} unread`}
+                    className="rounded-full bg-yellow px-2 py-0.5 text-xs font-extrabold leading-none text-ink"
+                  >
+                    {studentUnread}
+                  </span>
+                )}
+              </NavLink>
+            );
+          })}
         </nav>
 
-        <div className="space-y-4 border-t border-line p-4">
+        <div className="space-y-3 border-t border-line p-4">
           <div>
             <p className="mb-1.5 text-sm font-semibold text-ink-soft">Role</p>
             <RoleSwitcher />
           </div>
-          <NavLink
-            to="/about"
-            className={({ isActive }) =>
-              `inline-flex items-center gap-1.5 rounded-full px-1 py-1 text-sm text-ink underline transition-colors ${
-                isActive ? 'font-bold' : 'font-semibold'
-              }`
-            }
-          >
-            <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>About this design</span>
-          </NavLink>
+          <div className="flex flex-col items-start gap-1">
+            <NavLink
+              to="/about"
+              className={({ isActive }) =>
+                `inline-flex items-center gap-1.5 rounded-full px-1 py-1 text-sm text-ink underline transition-colors ${
+                  isActive ? 'font-bold' : 'font-semibold'
+                }`
+              }
+            >
+              <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>About this design</span>
+            </NavLink>
+            <button
+              type="button"
+              onClick={() => setResetOpen(true)}
+              className="rounded px-1 py-1 text-sm font-semibold text-ink-soft underline hover:text-ink"
+            >
+              Reset demo data
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -160,7 +238,7 @@ export default function AppLayout() {
         tabIndex={-1}
         className="min-h-screen pb-24 lg:pb-8 lg:pl-56"
       >
-        <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
+        <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
           <Outlet />
         </div>
       </main>
@@ -170,21 +248,43 @@ export default function AppLayout() {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-card lg:hidden"
       >
-        {navItems.map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              `flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 py-2 text-sm font-semibold text-ink transition-colors ${
-                isActive ? 'bg-yellow-tint' : 'bg-card hover:bg-page'
-              }`
-            }
-          >
-            <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>{label}</span>
-          </NavLink>
-        ))}
+        {navItems.map(({ to, label, icon: Icon }) => {
+          const showUnread = to === '/announcements' && studentUnread > 0;
+          return (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                `flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 py-2 text-sm font-semibold text-ink transition-colors ${
+                  isActive ? 'bg-yellow-tint' : 'bg-card hover:bg-page'
+                }`
+              }
+            >
+              <span className="relative inline-flex items-center justify-center">
+                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                {showUnread && (
+                  <span
+                    aria-label={`${studentUnread} unread`}
+                    className="absolute -right-4 -top-1.5 rounded-full bg-yellow px-1.5 py-0.5 text-[11px] font-extrabold leading-none text-ink"
+                  >
+                    {studentUnread}
+                  </span>
+                )}
+              </span>
+              <span>{label}</span>
+            </NavLink>
+          );
+        })}
       </nav>
+
+      <ResetDemoDialog
+        isOpen={resetOpen}
+        onConfirm={() => {
+          resetData();
+          setResetOpen(false);
+        }}
+        onClose={() => setResetOpen(false)}
+      />
     </div>
   );
 }

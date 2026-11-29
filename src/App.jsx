@@ -15,6 +15,18 @@ export default function App() {
             <Route path="/" element={<Navigate to="/modules" replace />} />
             <Route path="/modules" element={<ModulesPage />} />
             <Route path="/announcements" element={<AnnouncementsPage />} />
+            <Route
+              path="/announcements/new"
+              element={<AnnouncementsPage mode="new" />}
+            />
+            <Route
+              path="/announcements/:id"
+              element={<AnnouncementsPage mode="detail" />}
+            />
+            <Route
+              path="/announcements/:id/edit"
+              element={<AnnouncementsPage mode="edit" />}
+            />
             <Route path="/about" element={<AboutPage />} />
           </Route>
         </Routes>

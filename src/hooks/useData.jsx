@@ -326,6 +326,13 @@ export function DataProvider({ children }) {
     setData(fresh);
   }, []);
 
+  useEffect(() => {
+    const intervalId = setInterval(() => {
+      processScheduled();
+    }, 30000);
+    return () => clearInterval(intervalId);
+  }, [processScheduled]);
+
   return (
     <DataContext.Provider
       value={{

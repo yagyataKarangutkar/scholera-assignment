@@ -1,21 +1,43 @@
-import Card from '../components/Card';
-import PageHeader from '../components/PageHeader';
+import { useParams } from 'react-router-dom';
+import ProfessorAnnouncementsList from '../components/announcements/ProfessorAnnouncementsList';
+import ProfessorComposerView from '../components/announcements/ProfessorComposerView';
+import StudentAnnouncementsView from '../components/announcements/StudentAnnouncementsView';
 import { useAppState } from '../hooks/useAppState';
+import { useData } from '../hooks/useData';
 
-export default function AnnouncementsPage() {
-  const { role, course } = useAppState();
+export default function AnnouncementsPage({ mode = 'list' }) {
+  const { id } = useParams();
+  const { role, currentCourse } = useAppState();
+  const { data } = useData();
 
-  return (
-    <section>
-      <PageHeader
-        title="Announcements"
-        subtitle={`Viewing as: ${role} in ${course}`}
+  if (role === 'Student') {
+    return (
+      <StudentAnnouncementsView course={currentCourse} selectedId={id} />
+    );
+  }
+
+  if (mode === 'new') {
+    return <ProfessorComposerView course={currentCourse} />;
+  }
+
+  if (mode === 'detail' || mode === 'edit') {
+    const existing =
+      data.announcements.find(
+        (ann) => ann.id === id && ann.courseId === currentCourse.id
+      ) ?? null;
+
+    if (!existing) {
+      return <ProfessorAnnouncementsList course={currentCourse} />;
+    }
+
+    return (
+      <ProfessorComposerView
+        key={existing.id}
+        course={currentCourse}
+        existingAnnouncement={existing}
       />
-      <Card>
-        <p className="text-base text-ink">
-          Course announcements and updates will live here.
-        </p>
-      </Card>
-    </section>
-  );
+    );
+  }
+
+  return <ProfessorAnnouncementsList course={currentCourse} />;
 }
