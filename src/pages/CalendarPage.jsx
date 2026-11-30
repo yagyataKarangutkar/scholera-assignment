@@ -320,7 +320,7 @@ export default function CalendarPage() {
 
       {/* Month grid + Day panel */}
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <div className="min-w-0 flex-1 overflow-hidden rounded-2xl border border-line bg-card">
+        <div className="w-full overflow-hidden rounded-2xl border border-line bg-card lg:w-[400px] lg:shrink-0">
           <div role="grid" aria-label={monthTitle}>
             <div
               role="row"
@@ -368,9 +368,6 @@ export default function CalendarPage() {
                     if (uniqueDotTypes.length >= 3) break;
                   }
 
-                  const visiblePills = dayNotes.slice(0, 3);
-                  const extraCount = dayNotes.length - 3;
-
                   return (
                     <div
                       key={day.dateKey}
@@ -393,9 +390,9 @@ export default function CalendarPage() {
                         aria-label={dayAriaLabel}
                         aria-current={isToday ? 'date' : undefined}
                         aria-pressed={isSelected}
-                        onClick={() => handleSelectDay(day, true)}
+                        onClick={() => handleSelectDay(day, false)}
                         onKeyDown={(e) => handleGridKeyDown(e, globalIdx)}
-                        className="flex min-h-[48px] w-full flex-col items-start p-1.5 text-left transition-colors hover:bg-page/70 lg:min-h-[112px] lg:p-2"
+                        className="flex min-h-[52px] w-full flex-col items-start p-1.5 text-left transition-colors hover:bg-page/70 lg:min-h-[56px] lg:p-2"
                       >
                         <span
                           className={`text-sm leading-none ${
@@ -407,9 +404,9 @@ export default function CalendarPage() {
                           {day.dayNumber}
                         </span>
 
-                        {/* Mobile dots only */}
+                        {/* Dots (same compact design on desktop and phone) */}
                         {uniqueDotTypes.length > 0 && (
-                          <div className="mt-2 flex items-center gap-1 lg:hidden">
+                          <div className="mt-2 flex items-center gap-1">
                             {uniqueDotTypes.map((typeKey) => (
                               <span
                                 key={typeKey}
@@ -419,35 +416,6 @@ export default function CalendarPage() {
                             ))}
                           </div>
                         )}
-
-                        {/* Desktop pills (up to 3 + "+N more") */}
-                        <div className="mt-1.5 hidden w-full space-y-1 lg:block">
-                          {visiblePills.map((note) => {
-                            const style = NOTE_STYLES[note.type];
-                            const Icon = style.icon;
-                            const labelText =
-                              effectiveScope === 'all'
-                                ? `${note.classCode} · ${style.prefix}${note.title}`
-                                : `${style.prefix}${note.title}`;
-                            return (
-                              <div
-                                key={note.id}
-                                className={`flex h-6 w-full items-center gap-1 rounded-full px-2 text-[14px] font-semibold leading-none ${style.pillClass}`}
-                              >
-                                <Icon
-                                  className="h-3.5 w-3.5 shrink-0"
-                                  aria-hidden="true"
-                                />
-                                <span className="truncate">{labelText}</span>
-                              </div>
-                            );
-                          })}
-                          {extraCount > 0 && (
-                            <p className="px-1 text-xs font-bold text-ink">
-                              +{extraCount} more
-                            </p>
-                          )}
-                        </div>
                       </button>
                     </div>
                   );
@@ -458,7 +426,7 @@ export default function CalendarPage() {
         </div>
 
         {/* Day panel (right on desktop, below grid on phone) */}
-        <div ref={dayPanelRef} className="w-full lg:w-[360px] lg:shrink-0">
+        <div ref={dayPanelRef} className="w-full min-w-0 lg:flex-1">
           <Card className="space-y-4">
             <h2 className="text-xl font-extrabold text-ink">
               {fullDayFormatter.format(selectedDayObj.date)}
@@ -467,7 +435,7 @@ export default function CalendarPage() {
             {selectedNotes.length === 0 ? (
               <p className="text-base text-ink-soft">Nothing on this day.</p>
             ) : (
-              <div className="divide-y divide-line border-t border-line">
+              <div className="max-h-[340px] divide-y divide-line overflow-y-auto border-t border-line pr-1 lg:max-h-[400px]">
                 {selectedNotes.map((note) => {
                   const style = NOTE_STYLES[note.type];
                   const Icon = style.icon;
