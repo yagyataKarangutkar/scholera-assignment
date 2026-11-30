@@ -173,8 +173,9 @@ export default function FilePreview({
                 </a>
               </div>
             ) : (
-              <p className="text-base text-ink-soft">
-                Preview isn&apos;t available in this demo.
+              <p className="text-base font-semibold text-error">
+                Couldn&apos;t load this file from browser storage. Storage may
+                be blocked or full.
               </p>
             )
           ) : (

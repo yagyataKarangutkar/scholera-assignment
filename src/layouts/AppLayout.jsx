@@ -166,6 +166,7 @@ export default function AppLayout() {
               <NavLink
                 key={to}
                 to={to}
+                aria-current={forceCoursesActive ? 'page' : undefined}
                 className={({ isActive }) => {
                   const active = isActive || forceCoursesActive;
                   return `flex items-center justify-between gap-2 rounded-full px-[14px] py-[10px] text-base font-semibold transition-colors ${active ? 'bg-ink text-white' : 'text-ink hover:bg-page'

@@ -77,6 +77,7 @@ export default function ProfessorModulesView({ course }) {
   const [changeDateMaterial, setChangeDateMaterial] = useState(null);
   const [announceBanner, setAnnounceBanner] = useState(null);
   const [uploadProgressMap, setUploadProgressMap] = useState({});
+  const [storageError, setStorageError] = useState('');
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const timersRef = useRef(new Map());
 
@@ -199,7 +200,18 @@ export default function ProfessorModulesView({ course }) {
         hasFile: true,
       });
       createdIds.push({ id, title: item.title });
-      saveFile(id, item.file);
+      saveFile(id, item.file).then((saved) => {
+        if (!saved) {
+          if (timersRef.current.has(id)) {
+            clearInterval(timersRef.current.get(id));
+            timersRef.current.delete(id);
+          }
+          updateMaterial(id, { uploadState: 'failed' });
+          setStorageError(
+            'Could not save file in browser storage. Check available space or private browsing settings.'
+          );
+        }
+      });
 
       const onReady =
         status === 'published' && neededBy && index === 0
@@ -273,28 +285,28 @@ export default function ProfessorModulesView({ course }) {
     });
   };
 
+  const handleOpenMaterial = (mat) => {
+    recordRecentActivity('Professor', course.id, {
+      id: `file-${mat.id}`,
+      kind: 'file',
+      targetId: mat.id,
+      title: mat.title,
+      moduleId: mat.moduleId,
+    });
+    setPreviewMaterial(mat);
+  };
+
+  const handleFocusModule = (modId) => {
+    setShowAllModules(true);
+    setExpandedIds((prev) => new Set(prev).add(modId));
+    requestAnimationFrame(() => {
+      document
+        .getElementById(`prof-mod-${modId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
   const handleAnnounceAdded = () => {
-
-    const handleOpenMaterial = (mat) => {
-      recordRecentActivity('Professor', course.id, {
-        id: `file-${mat.id}`,
-        kind: 'file',
-        targetId: mat.id,
-        title: mat.title,
-        moduleId: mat.moduleId,
-      });
-      setPreviewMaterial(mat);
-    };
-
-    const handleFocusModule = (modId) => {
-      setShowAllModules(true);
-      setExpandedIds((prev) => new Set(prev).add(modId));
-      requestAnimationFrame(() => {
-        document
-          .getElementById(`prof-mod-${modId}`)
-          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    };
     if (!announceBanner) return;
     const dayName = formatWeekdayName(announceBanner.neededBy);
     const extraCount = announceBanner.count - 1;
@@ -413,6 +425,23 @@ export default function ProfessorModulesView({ course }) {
           </div>
         }
       />
+
+      {storageError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-line bg-pink px-4 py-3 text-sm font-bold text-ink"
+        >
+          <span>{storageError}</span>
+          <button
+            type="button"
+            aria-label="Dismiss storage error"
+            onClick={() => setStorageError('')}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink hover:bg-card"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {copyBanner && (
         <div

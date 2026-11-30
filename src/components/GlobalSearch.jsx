@@ -5,6 +5,7 @@ import Card from './Card';
 import FilePreview from './FilePreview';
 import FileTile from './FileTile';
 import StatusChip from './StatusChip';
+import AskAboutFilePanel from './modules/AskAboutFilePanel';
 import { useAppState } from '../hooks/useAppState';
 import { useData } from '../hooks/useData';
 import { recordRecentActivity } from '../utils/recentActivity';
@@ -55,6 +56,7 @@ export default function GlobalSearch({ children }) {
   const [typeFilter, setTypeFilter] = useState('all');
   const [moduleFilter, setModuleFilter] = useState('all');
   const [previewMaterial, setPreviewMaterial] = useState(null);
+  const [askMaterial, setAskMaterial] = useState(null);
   const inputRef = useRef(null);
 
   const isSearchRoute =
@@ -367,7 +369,17 @@ export default function GlobalSearch({ children }) {
             : ''
         }
         onClose={() => setPreviewMaterial(null)}
+        onAskAboutFile={
+          role === 'Student' ? (mat) => setAskMaterial(mat) : undefined
+        }
       />
+
+      {askMaterial && (
+        <AskAboutFilePanel
+          material={askMaterial}
+          onClose={() => setAskMaterial(null)}
+        />
+      )}
     </div>
   );
 }

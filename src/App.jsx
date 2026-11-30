@@ -7,6 +7,7 @@ import ModulesPage from './pages/ModulesPage';
 import AnnouncementsPage from './pages/AnnouncementsPage';
 import CalendarPage from './pages/CalendarPage';
 import AboutPage from './pages/AboutPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 export default function App() {
   return (
@@ -32,6 +33,7 @@ export default function App() {
             />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/about" element={<AboutPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
       </AppStateProvider>
