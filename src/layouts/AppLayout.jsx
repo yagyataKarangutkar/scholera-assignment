@@ -64,7 +64,7 @@ function RoleSwitcher({ compact = false }) {
             role="radio"
             aria-checked={selected}
             onClick={() => setRole(option)}
-            className={`rounded-full font-semibold transition-colors ${compact
+            className={`rounded-full font-semibold transition-colors focus:outline-none ${compact
               ? 'min-h-[44px] px-3 text-sm'
               : 'min-h-[36px] px-3 text-sm'
               } ${selected
@@ -217,25 +217,32 @@ export default function AppLayout() {
         </div>
       </aside>
 
-      {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 border-b border-line bg-card px-3 py-2.5 lg:hidden">
+      {/* Mobile sticky top bar (slim single row) */}
+      <header className="sticky top-0 z-30 border-b border-line bg-card px-4 py-2 lg:hidden">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[22px] font-extrabold leading-none text-ink sm:text-[26px]">
             Scholera
           </span>
           <RoleSwitcher compact />
         </div>
-        <div className="mt-2.5 flex items-center gap-2">
+      </header>
+
+      {/* Mobile non-sticky course selector row */}
+      <div className="border-b border-line bg-card px-4 py-2.5 lg:hidden">
+        <div className="flex items-center gap-2">
           <NavLink
             to="/courses"
+            aria-label="Courses"
+            aria-current={location.pathname === '/' ? 'page' : undefined}
             className={({ isActive }) => {
               const active = isActive || location.pathname === '/';
-              return `inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3 text-sm font-bold transition-colors ${active ? 'bg-ink text-white' : 'bg-card text-ink hover:bg-page'
-                }`;
+              return `flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong transition-colors ${
+                active ? 'bg-ink text-white' : 'bg-card text-ink hover:bg-page'
+              }`;
             }}
           >
-            <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Courses</span>
+            <LayoutGrid className="h-5 w-5" aria-hidden="true" />
+            <span className="sr-only">Courses</span>
           </NavLink>
           <div className="min-w-0 flex-1">
             <CourseSelect id="mobile-course-select" />
@@ -244,24 +251,25 @@ export default function AppLayout() {
             to="/about"
             aria-label="About this design"
             className={({ isActive }) =>
-              `flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong transition-colors ${isActive
-                ? 'bg-ink text-white'
-                : 'bg-card text-ink hover:bg-page'
+              `flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong transition-colors ${
+                isActive
+                  ? 'bg-ink text-white'
+                  : 'bg-card text-ink hover:bg-page'
               }`
             }
           >
             <Info className="h-5 w-5" aria-hidden="true" />
           </NavLink>
         </div>
-      </header>
+      </div>
 
       {/* Main content area */}
       <main
         id="main-content"
         tabIndex={-1}
-        className="min-h-screen pb-24 lg:pb-8 lg:pl-56"
+        className="min-h-screen pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-8 lg:pl-56"
       >
-        <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
+        <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 lg:px-9 lg:py-8">
           <GlobalSearch>
             <Outlet />
           </GlobalSearch>
@@ -271,7 +279,7 @@ export default function AppLayout() {
       {/* Mobile bottom tab bar (Modules, Announcements, Calendar) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-card lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {mobileTabItems.map(({ to, label, icon: Icon }) => {
           const showUnread = to === '/announcements' && studentUnread > 0;
@@ -280,7 +288,8 @@ export default function AppLayout() {
               key={to}
               to={to}
               className={({ isActive }) =>
-                `flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 py-2 text-sm font-semibold text-ink transition-colors ${isActive ? 'bg-yellow-tint' : 'bg-card hover:bg-page'
+                `flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 py-2 text-sm font-semibold text-ink transition-colors ${
+                  isActive ? 'bg-yellow-tint' : 'bg-card hover:bg-page'
                 }`
               }
             >

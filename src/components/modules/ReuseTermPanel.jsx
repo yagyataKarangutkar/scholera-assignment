@@ -258,7 +258,7 @@ export default function ReuseTermPanel({
           )}
         </div>
 
-        <div className="space-y-3 border-t border-line px-5 py-4">
+        <div className="space-y-3 border-t border-line bg-card px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           {sourceOptions.length > 0 && (
             <p className="text-sm text-ink-soft">
               {preview.selectedModulesCount} of {preview.totalModules} weeks,{' '}

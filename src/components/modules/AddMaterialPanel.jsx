@@ -325,7 +325,7 @@ export default function AddMaterialPanel({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-4">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-card px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <Button variant="secondary" onClick={handleClose}>
             Cancel
           </Button>

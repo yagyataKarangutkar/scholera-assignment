@@ -311,9 +311,9 @@ export default function GlobalSearch({ children }) {
                   onClick={() => handleOpenResult(res)}
                   className="flex min-h-[64px] w-full flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-page"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
                     {res.kind === 'material' ? (
-                      <FileTile />
+                      <FileTile type={res.item.type} />
                     ) : res.kind === 'module' ? (
                       <div
                         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sand text-ink"
@@ -330,20 +330,27 @@ export default function GlobalSearch({ children }) {
                       </div>
                     )}
 
-                    <div className="min-w-0">
-                      <p className="truncate text-base text-ink">
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-base text-ink">
                         <BoldMatchedText
                           text={res.title}
                           query={debouncedQuery}
                         />
                       </p>
-                      <p className="truncate text-sm text-ink-soft">
-                        {res.typeLabel} · {res.moduleTitle}
-                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+                        <span className="truncate">
+                          {res.typeLabel} · {res.moduleTitle}
+                        </span>
+                        <span className="lg:hidden">
+                          <StatusChip status={res.status} label={res.statusLabel} />
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  <StatusChip status={res.status} label={res.statusLabel} />
+                  <span className="hidden lg:inline-flex">
+                    <StatusChip status={res.status} label={res.statusLabel} />
+                  </span>
                 </button>
               ))}
             </Card>

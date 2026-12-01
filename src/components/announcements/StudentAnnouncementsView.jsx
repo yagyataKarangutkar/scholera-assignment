@@ -99,13 +99,23 @@ export default function StudentAnnouncementsView({ course, selectedId }) {
     ? sentAnnouncements.find((a) => a.id === selectedId) ?? null
     : null;
 
-  const attachedMaterial = activeAnnouncement?.attachedMaterialId
-    ? materialById.get(activeAnnouncement.attachedMaterialId) ?? null
-    : null;
+  const activeAttachmentIds = activeAnnouncement
+    ? Array.isArray(activeAnnouncement.attachments) &&
+      activeAnnouncement.attachments.length > 0
+      ? activeAnnouncement.attachments
+      : activeAnnouncement.attachedMaterialId
+        ? [activeAnnouncement.attachedMaterialId]
+        : []
+    : [];
 
-  const attachedModuleTitle = attachedMaterial
-    ? moduleTitleById.get(attachedMaterial.moduleId) ?? ''
-    : '';
+  const attachedMaterials = activeAttachmentIds.map((id) => {
+    const mat = materialById.get(id) ?? null;
+    return {
+      id,
+      material: mat,
+      moduleTitle: mat ? moduleTitleById.get(mat.moduleId) ?? '' : '',
+    };
+  });
 
   const handleMarkAllRead = () => {
     sentAnnouncements.forEach((ann) => {
@@ -200,12 +210,17 @@ export default function StudentAnnouncementsView({ course, selectedId }) {
             <AnnouncementReadingCard
               announcement={activeAnnouncement}
               isUnread={!readSet.has(activeAnnouncement.id)}
-              attachedMaterial={attachedMaterial}
-              attachedModuleTitle={attachedModuleTitle}
+              attachedMaterials={attachedMaterials}
               onOpenAttachment={(mat) => {
                 markAnnouncementRead(activeAnnouncement.id);
                 markMaterialOpened(mat.id);
                 setPreviewMaterial(mat);
+              }}
+              onShowInModule={(mat) => {
+                markAnnouncementRead(activeAnnouncement.id);
+                navigate('/modules', {
+                  state: { focusMaterialId: mat.id },
+                });
               }}
             />
           ) : (

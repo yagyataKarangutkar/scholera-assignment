@@ -97,6 +97,7 @@ export default function PickUpSection({
       list.push({
         key: `failed-${mat.id}`,
         kind: 'material',
+        materialType: mat.type,
         title: mat.title,
         meta: formatAgoLabel(mat.addedAt),
         status: 'failed',
@@ -136,6 +137,7 @@ export default function PickUpSection({
       list.push({
         key: `draft-mat-${mat.id}`,
         kind: 'material',
+        materialType: mat.type,
         title: mat.title,
         meta: formatAgoLabel(mat.addedAt),
         status: 'draft',
@@ -217,9 +219,9 @@ export default function PickUpSection({
         {items.map((item) => (
           <div
             key={item.key}
-            className="flex min-h-[60px] flex-wrap items-center justify-between gap-3 px-4 py-3"
+            className="flex flex-col gap-3 px-4 py-3 lg:min-h-[60px] lg:flex-row lg:items-center lg:justify-between"
           >
-            <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex min-w-0 items-start gap-3 lg:flex-1 lg:items-center">
               {item.kind === 'announcement' ? (
                 <div
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sand text-ink"
@@ -228,22 +230,40 @@ export default function PickUpSection({
                   <Megaphone className="h-5 w-5" />
                 </div>
               ) : (
-                <FileTile />
+                <FileTile
+                  type={
+                    item.materialType ||
+                    materialById.get(item.targetId)?.type ||
+                    'document'
+                  }
+                />
               )}
-              <div className="min-w-0">
-                <p className="truncate text-base font-semibold text-ink">
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-base font-semibold text-ink">
                   {item.title}
                 </p>
-                <p className="truncate text-sm text-ink-soft">{item.meta}</p>
+                <p className="mt-0.5 text-sm text-ink-soft">{item.meta}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2 lg:hidden">
+                  {item.updated && <StatusChip status="new" label="Updated" />}
+                  {item.status && (
+                    <StatusChip status={item.status} label={item.statusLabel} />
+                  )}
+                </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {item.updated && <StatusChip status="new" label="Updated" />}
-              {item.status && (
-                <StatusChip status={item.status} label={item.statusLabel} />
-              )}
-              <Button variant="secondary" onClick={item.onClick}>
+            <div className="flex items-center gap-2 lg:shrink-0">
+              <div className="hidden items-center gap-2 lg:flex">
+                {item.updated && <StatusChip status="new" label="Updated" />}
+                {item.status && (
+                  <StatusChip status={item.status} label={item.statusLabel} />
+                )}
+              </div>
+              <Button
+                variant="secondary"
+                onClick={item.onClick}
+                className="w-full lg:w-auto"
+              >
                 {item.actionLabel ?? 'Open'}
               </Button>
             </div>

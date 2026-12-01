@@ -207,6 +207,11 @@ export function DataProvider({ children }) {
     const id = makeId();
     setData((prev) => {
       const course = prev.courses.find((c) => c.id === fields.courseId);
+      const attachments = Array.isArray(fields.attachments)
+        ? fields.attachments.slice(0, 5)
+        : fields.attachedMaterialId
+          ? [fields.attachedMaterialId]
+          : [];
       const newAnnouncement = {
         id,
         courseId: fields.courseId,
@@ -221,7 +226,8 @@ export function DataProvider({ children }) {
         audienceCount: fields.audienceCount ?? course?.studentCount ?? 0,
         deliveredCount: 0,
         openedCount: 0,
-        attachedMaterialId: fields.attachedMaterialId ?? null,
+        attachedMaterialId: attachments[0] ?? null,
+        attachments,
         authorName: fields.authorName ?? course?.professorName ?? 'Professor',
         category: fields.category ?? (fields.attachedMaterialId ? 'New material' : 'Announcement'),
         important: Boolean(fields.important),
@@ -302,20 +308,38 @@ export function DataProvider({ children }) {
 
   const completeAnnouncement = useCallback((id) => {
     const sentAt = new Date().toISOString();
-    setData((prev) => ({
-      ...prev,
-      userEdited: true,
-      announcements: prev.announcements.map((ann) =>
-        ann.id === id
-          ? {
-              ...ann,
-              status: 'sent',
-              deliveredCount: ann.audienceCount,
-              sentAt,
-            }
-          : ann
-      ),
-    }));
+    setData((prev) => {
+      const target = prev.announcements.find((a) => a.id === id);
+      const attachedIds = new Set(
+        Array.isArray(target?.attachments) && target.attachments.length > 0
+          ? target.attachments
+          : target?.attachedMaterialId
+            ? [target.attachedMaterialId]
+            : []
+      );
+      return {
+        ...prev,
+        userEdited: true,
+        announcements: prev.announcements.map((ann) =>
+          ann.id === id
+            ? {
+                ...ann,
+                status: 'sent',
+                deliveredCount: ann.audienceCount,
+                sentAt,
+              }
+            : ann
+        ),
+        materials:
+          attachedIds.size > 0
+            ? prev.materials.map((mat) =>
+                attachedIds.has(mat.id)
+                  ? { ...mat, announcedAt: sentAt, announcementId: id }
+                  : mat
+              )
+            : prev.materials,
+      };
+    });
   }, []);
 
   const markAnnouncementRead = useCallback((id) => {

@@ -245,6 +245,7 @@ export function createSeedData(now = new Date()) {
   });
 
   let lab14HandoutId = null;
+  const lab14SentAt = offsetIso(baseMs, { hoursAgo: 3 });
 
   CS301_WEEK_TITLES.forEach((weekTitle, idx) => {
     const n = idx + 1;
@@ -355,6 +356,8 @@ export function createSeedData(now = new Date()) {
         addedAt: item.addedAt,
         neededBy: item.neededBy ?? null,
         hasFile: false,
+        announcedAt: item.isLab14 ? lab14SentAt : null,
+        announcementId: item.isLab14 ? 'cs301-ann-sent-1' : null,
       });
 
       if (!item.isNewWeek14) {
@@ -387,6 +390,7 @@ export function createSeedData(now = new Date()) {
       deliveredCount: 200,
       openedCount: item.openedCount,
       attachedMaterialId: item.attachLab14 ? lab14HandoutId : null,
+      attachments: item.attachLab14 && lab14HandoutId ? [lab14HandoutId] : [],
       authorName: 'Prof. Rao',
       category: item.category ?? 'Announcement',
       important: Boolean(item.important),

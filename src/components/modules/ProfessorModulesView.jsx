@@ -13,10 +13,15 @@ import PickUpSection from './PickUpSection';
 import ProfessorModuleCard from './ProfessorModuleCard';
 import TriageStrip from './TriageStrip';
 import { useData } from '../../hooks/useData';
-import { formatWeekdayName, formatWeekdayShortTime } from '../../utils/dates';
+import {
+  formatNeededByDate,
+  formatWeekdayName,
+  formatWeekdayShortTime,
+} from '../../utils/dates';
 import { saveFile } from '../../utils/fileStore';
 import { recordRecentActivity } from '../../utils/recentActivity';
 import ReuseTermPanel from './ReuseTermPanel';
+import { groupKeyForMaterialType, TYPE_GROUPS } from './moduleGrouping';
 import {
   courseStats,
   currentWeekModule,
@@ -67,6 +72,7 @@ export default function ProfessorModulesView({ course }) {
   const [expandedIds, setExpandedIds] = useState(() =>
     currentMod ? new Set([currentMod.id]) : new Set()
   );
+  const [collapsedGroups, setCollapsedGroups] = useState(() => new Set());
   const [showAllModules, setShowAllModules] = useState(false);
   const [newModuleOpen, setNewModuleOpen] = useState(false);
   const [reusePanelOpen, setReusePanelOpen] = useState(false);
@@ -83,6 +89,7 @@ export default function ProfessorModulesView({ course }) {
 
   useEffect(() => {
     setExpandedIds(currentMod ? new Set([currentMod.id]) : new Set());
+    setCollapsedGroups(new Set());
     setShowAllModules(false);
     setAnnounceBanner(null);
     setCopyBanner(null);
@@ -90,15 +97,35 @@ export default function ProfessorModulesView({ course }) {
 
   useEffect(() => {
     const focusId = location.state?.focusModuleId;
-    if (!focusId) return;
+    const focusMatId = location.state?.focusMaterialId;
+    if (!focusId && !focusMatId) return;
+
+    const targetMat = focusMatId
+      ? data.materials.find((m) => m.id === focusMatId)
+      : null;
+    const modId = targetMat?.moduleId || focusId;
+
     setShowAllModules(true);
-    setExpandedIds((prev) => new Set(prev).add(focusId));
+    if (modId) {
+      setExpandedIds((prev) => new Set(prev).add(modId));
+    }
+    if (targetMat) {
+      const gKey = `${targetMat.moduleId}:${groupKeyForMaterialType(
+        targetMat.type
+      )}`;
+      setCollapsedGroups((prev) => {
+        const next = new Set(prev);
+        next.delete(gKey);
+        return next;
+      });
+    }
     requestAnimationFrame(() => {
-      document
-        .getElementById(`prof-mod-${focusId}`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const targetEl = focusMatId
+        ? document.getElementById(`mat-row-${focusMatId}`)
+        : document.getElementById(`prof-mod-${modId}`);
+      targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
-  }, [location.state]);
+  }, [location.state, data.materials]);
 
   useEffect(() => {
     const timers = timersRef.current;
@@ -181,6 +208,22 @@ export default function ProfessorModulesView({ course }) {
     );
   };
 
+  const revealMaterialRow = (matId, modId, type) => {
+    const gKey = `${modId}:${groupKeyForMaterialType(type)}`;
+    setShowAllModules(true);
+    setExpandedIds((prev) => new Set(prev).add(modId));
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      next.delete(gKey);
+      return next;
+    });
+    requestAnimationFrame(() => {
+      document
+        .getElementById(`mat-row-${matId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  };
+
   const handleSubmitFiles = ({ moduleId, status, neededBy, items }) => {
     setExpandedIds((prev) => new Set(prev).add(moduleId));
     setAddMaterialOpen(false);
@@ -200,6 +243,16 @@ export default function ProfessorModulesView({ course }) {
         hasFile: true,
       });
       createdIds.push({ id, title: item.title });
+      if (index === 0) {
+        revealMaterialRow(id, moduleId, item.type);
+      } else {
+        const gKey = `${moduleId}:${groupKeyForMaterialType(item.type)}`;
+        setCollapsedGroups((prev) => {
+          const next = new Set(prev);
+          next.delete(gKey);
+          return next;
+        });
+      }
       saveFile(id, item.file).then((saved) => {
         if (!saved) {
           if (timersRef.current.has(id)) {
@@ -214,11 +267,11 @@ export default function ProfessorModulesView({ course }) {
       });
 
       const onReady =
-        status === 'published' && neededBy && index === 0
+        status === 'published' && index === 0
           ? () => {
             setAnnounceBanner({
-              firstId: id,
-              firstTitle: item.title,
+              moduleId,
+              files: createdIds,
               count: items.length,
               neededBy,
             });
@@ -245,11 +298,12 @@ export default function ProfessorModulesView({ course }) {
       hasFile: false,
     });
     updateMaterial(id, { uploadState: 'ready' });
+    revealMaterialRow(id, moduleId, 'link');
     setLiveAnnouncement(`${title} added`);
-    if (status === 'published' && neededBy) {
+    if (status === 'published') {
       setAnnounceBanner({
-        firstId: id,
-        firstTitle: title,
+        moduleId,
+        files: [{ id, title }],
         count: 1,
         neededBy,
       });
@@ -306,26 +360,53 @@ export default function ProfessorModulesView({ course }) {
     });
   };
 
-  const handleAnnounceAdded = () => {
-    if (!announceBanner) return;
-    const dayName = formatWeekdayName(announceBanner.neededBy);
-    const extraCount = announceBanner.count - 1;
-    const bodyText =
-      extraCount > 0
-        ? `Please read ${announceBanner.firstTitle} and ${extraCount} more ${extraCount === 1 ? 'file' : 'files'
-        } before ${dayName}'s class.`
-        : `Please read this before ${dayName}'s class.`;
+  const openAnnounceComposer = (filesList, moduleIdOverride) => {
+    const picked = (filesList ?? []).slice(0, 5);
+    if (picked.length === 0) return;
+
+    const targetModId = moduleIdOverride || picked[0].moduleId;
+    const mod = modules.find((m) => m.id === targetModId);
+    const weekTitle = mod
+      ? mod.number === 0
+        ? mod.title
+        : `Week ${mod.number}: ${mod.title}`
+      : 'this module';
+
+    const nextDateIso =
+      picked[0].neededBy ||
+      nextClass.meeting?.start.toISOString() ||
+      null;
+    const nextDateText = nextDateIso
+      ? formatNeededByDate(nextDateIso)
+      : 'the next class';
+
+    const isMulti = picked.length > 1;
+    const title = isMulti
+      ? `New materials for ${weekTitle}`
+      : `New: ${picked[0].title}`;
+    const body = isMulti
+      ? `I've added new materials to ${weekTitle}:\n${picked
+          .map((f) => `- ${f.title}`)
+          .join('\n')}\nPlease read them before ${nextDateText}.`
+      : `I've added ${picked[0].title} to ${weekTitle}. Please read it before ${nextDateText}.`;
 
     navigate('/announcements/new', {
       state: {
         prefill: {
-          title: `${announceBanner.firstTitle} is up`,
-          body: bodyText,
-          attachedMaterialId: announceBanner.firstId,
-          eventAt: announceBanner.neededBy,
+          title,
+          body,
+          attachments: picked.map((f) => f.id),
+          attachedMaterialId: picked[0].id,
+          eventAt: nextDateIso,
+          category: 'New material',
         },
       },
     });
+  };
+
+  const handleAnnounceAdded = () => {
+    if (!announceBanner) return;
+    openAnnounceComposer(announceBanner.files, announceBanner.moduleId);
   };
 
   const nextWeekNumber =
@@ -486,28 +567,20 @@ export default function ProfessorModulesView({ course }) {
           className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-yellow-tint px-4 py-3"
         >
           <p className="text-base font-bold text-ink">
-            {announceBanner.count === 1
-              ? `${announceBanner.firstTitle} is published for ${formatWeekdayName(
-                announceBanner.neededBy
-              )}'s class.`
-              : `${announceBanner.firstTitle} and ${announceBanner.count - 1
-              } more ${announceBanner.count - 1 === 1 ? 'file' : 'files'
-              } are published for ${formatWeekdayName(
-                announceBanner.neededBy
-              )}'s class.`}
+            Published. {course.studentCount} students can see it now.
           </p>
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" onClick={handleAnnounceAdded}>
-              Announce to students
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="primary" onClick={handleAnnounceAdded}>
+              {announceBanner.count > 1
+                ? `Announce these ${announceBanner.count} files`
+                : 'Announce to students'}
             </Button>
-            <button
-              type="button"
-              aria-label="Dismiss announcement suggestion"
+            <Button
+              variant="secondary"
               onClick={() => setAnnounceBanner(null)}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-card"
             >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+              Done
+            </Button>
           </div>
         </div>
       )}
@@ -577,14 +650,26 @@ export default function ProfessorModulesView({ course }) {
       <div className="mb-3 flex items-center justify-end gap-4">
         <button
           type="button"
-          onClick={() => setExpandedIds(new Set(modules.map((m) => m.id)))}
+          onClick={() => {
+            setExpandedIds(new Set(modules.map((m) => m.id)));
+            setCollapsedGroups(new Set());
+          }}
           className="min-h-[44px] rounded px-1 text-sm font-semibold text-ink underline"
         >
           Expand all
         </button>
         <button
           type="button"
-          onClick={() => setExpandedIds(new Set())}
+          onClick={() => {
+            setExpandedIds(new Set());
+            const allKeys = new Set();
+            for (const m of modules) {
+              for (const g of TYPE_GROUPS) {
+                allKeys.add(`${m.id}:${g.key}`);
+              }
+            }
+            setCollapsedGroups(allKeys);
+          }}
           className="min-h-[44px] rounded px-1 text-sm font-semibold text-ink underline"
         >
           Collapse all
@@ -602,6 +687,16 @@ export default function ProfessorModulesView({ course }) {
               materials={mats}
               isCurrentWeek={mod.number === course.currentWeek}
               isExpanded={expandedIds.has(mod.id)}
+              collapsedGroups={collapsedGroups}
+              onToggleGroup={(modId, groupKey) => {
+                const k = `${modId}:${groupKey}`;
+                setCollapsedGroups((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(k)) next.delete(k);
+                  else next.add(k);
+                  return next;
+                });
+              }}
               onToggleExpand={() => {
                 setExpandedIds((prev) => {
                   const next = new Set(prev);
@@ -612,11 +707,18 @@ export default function ProfessorModulesView({ course }) {
               }}
               uploadProgressMap={uploadProgressMap}
               onPreview={handleOpenMaterial}
-              onToggleStatus={setMaterialStatus}
+              onToggleStatus={(id, nextStatus) => {
+                setMaterialStatus(id, nextStatus);
+                if (nextStatus === 'published') {
+                  const mat = data.materials.find((m) => m.id === id);
+                  if (mat) revealMaterialRow(mat.id, mat.moduleId, mat.type);
+                }
+              }}
               onDelete={deleteMaterial}
               onRetry={handleRetryUpload}
               onCancelUpload={handleCancelUpload}
               onChangeDate={setChangeDateMaterial}
+              onAnnounce={(mat) => openAnnounceComposer([mat], mat.moduleId)}
               onAddMaterialToModule={(targetId) => {
                 setAddTargetModuleId(targetId);
                 setAddMaterialOpen(true);

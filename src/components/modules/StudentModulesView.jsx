@@ -17,6 +17,8 @@ import StatusChip from '../StatusChip';
 import WeekBadge from '../WeekBadge';
 import AskAboutFilePanel from './AskAboutFilePanel';
 import PickUpSection from './PickUpSection';
+import TypeGroupSection from './TypeGroupSection';
+import { groupKeyForMaterialType, groupMaterialsByType } from './moduleGrouping';
 import { useData } from '../../hooks/useData';
 import {
   formatMonthDay,
@@ -47,23 +49,45 @@ export default function StudentModulesView({ course }) {
   const location = useLocation();
   const { data, markMaterialOpened, toggleMaterialDone } = useData();
   const [expandedIds, setExpandedIds] = useState(new Set());
+  const [collapsedGroups, setCollapsedGroups] = useState(new Set());
   const [previewMaterial, setPreviewMaterial] = useState(null);
   const [askMaterial, setAskMaterial] = useState(null);
 
   useEffect(() => {
     setExpandedIds(new Set());
+    setCollapsedGroups(new Set());
   }, [course.id]);
 
   useEffect(() => {
     const focusId = location.state?.focusModuleId;
-    if (!focusId) return;
-    setExpandedIds((prev) => new Set(prev).add(focusId));
+    const focusMatId = location.state?.focusMaterialId;
+    if (!focusId && !focusMatId) return;
+
+    const targetMat = focusMatId
+      ? data.materials.find((m) => m.id === focusMatId)
+      : null;
+    const modId = targetMat?.moduleId || focusId;
+
+    if (modId) {
+      setExpandedIds((prev) => new Set(prev).add(modId));
+    }
+    if (targetMat) {
+      const gKey = `${targetMat.moduleId}:${groupKeyForMaterialType(
+        targetMat.type
+      )}`;
+      setCollapsedGroups((prev) => {
+        const next = new Set(prev);
+        next.delete(gKey);
+        return next;
+      });
+    }
     requestAnimationFrame(() => {
-      document
-        .getElementById(`student-mod-${focusId}`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const targetEl = focusMatId
+        ? document.getElementById(`mat-row-${focusMatId}`)
+        : document.getElementById(`student-mod-${modId}`);
+      targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
-  }, [location.state]);
+  }, [location.state, data.materials]);
 
   const modules = useMemo(
     () =>
@@ -222,14 +246,22 @@ export default function StudentModulesView({ course }) {
                           <Check className="h-4 w-4" aria-hidden="true" />
                         </span>
                       </button>
-                      <FileTile />
+                      <FileTile type={mat.type} />
                       <div className="min-w-0">
-                        <p className="truncate text-base font-semibold text-ink">
+                        <p className="line-clamp-2 text-base font-semibold text-ink">
                           {mat.title}
                         </p>
-                        <p className="text-sm text-ink-soft">
-                          {TYPE_LABELS[mat.type] ?? 'Document'}
-                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+                          <span>{TYPE_LABELS[mat.type] ?? 'Document'}</span>
+                          <span className="lg:hidden">
+                            {dueSoon && !isDone && (
+                              <StatusChip status="new" label="Due soon" />
+                            )}
+                            {isDone && (
+                              <StatusChip status="published" label="Done" />
+                            )}
+                          </span>
+                        </div>
                         {mat.neededBy && (
                           <p className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-soft">
                             <Calendar
@@ -244,11 +276,13 @@ export default function StudentModulesView({ course }) {
                       </div>
                     </div>
 
-                    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                      {dueSoon && !isDone && (
-                        <StatusChip status="new" label="Due soon" />
-                      )}
-                      {isDone && <StatusChip status="published" label="Done" />}
+                    <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
+                      <span className="hidden items-center gap-2 lg:inline-flex">
+                        {dueSoon && !isDone && (
+                          <StatusChip status="new" label="Due soon" />
+                        )}
+                        {isDone && <StatusChip status="published" label="Done" />}
+                      </span>
                       <Button
                         variant="secondary"
                         icon={MessageSquare}
@@ -295,19 +329,28 @@ export default function StudentModulesView({ course }) {
                   key={mat.id}
                   className="flex min-h-[60px] flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-3"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <FileTile />
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <FileTile type={mat.type} />
                     <div className="min-w-0">
-                      <p className="truncate text-base font-semibold text-ink">
+                      <p className="line-clamp-2 text-base font-semibold text-ink">
                         {mat.title}
                       </p>
-                      <p className="text-sm text-ink-soft">
-                        {TYPE_LABELS[mat.type] ?? 'Document'}
-                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+                        <span>{TYPE_LABELS[mat.type] ?? 'Document'}</span>
+                        {isNew && (
+                          <span className="lg:hidden">
+                            <StatusChip status="new" />
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
-                    {isNew && <StatusChip status="new" />}
+                  <div className="flex w-full flex-wrap items-center gap-2.5 lg:w-auto">
+                    {isNew && (
+                      <span className="hidden lg:inline-flex">
+                        <StatusChip status="new" />
+                      </span>
+                    )}
                     <Button
                       variant="secondary"
                       icon={MessageSquare}
@@ -381,73 +424,116 @@ export default function StudentModulesView({ course }) {
                 </button>
 
                 {isExpanded && (
-                  <div
-                    id={panelId}
-                    className="divide-y divide-line border-t border-line"
-                  >
+                  <div id={panelId} className="border-t border-line">
                     {mats.length === 0 ? (
                       <p className="px-4 py-4 text-base text-ink-soft">
                         No materials yet.
                       </p>
                     ) : (
-                      mats.map((mat) => {
-                        const isNew = isNewForStudent(mat, data.studentState);
-                        const dueSoon = isDueSoonUnopened(
-                          mat,
-                          data.studentState
-                        );
-                        return (
-                          <div
-                            key={mat.id}
-                            className="flex min-h-[60px] flex-wrap items-center justify-between gap-3 px-4 py-3"
-                          >
-                            <div className="flex min-w-0 flex-1 items-center gap-3">
-                              <FileTile />
-                              <div className="min-w-0">
-                                <p className="truncate text-base font-semibold text-ink">
-                                  {mat.title}
-                                </p>
-                                <p className="text-sm text-ink-soft">
-                                  {TYPE_LABELS[mat.type] ?? 'Document'} ·{' '}
-                                  {formatRelativeDate(mat.addedAt)}
-                                </p>
-                                {mat.neededBy && (
-                                  <p className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-soft">
-                                    <Calendar
-                                      className="h-3.5 w-3.5 shrink-0"
-                                      aria-hidden="true"
-                                    />
-                                    <span>
-                                      Needed by{' '}
-                                      {formatNeededByDate(mat.neededBy)}
+                      groupMaterialsByType(
+                        mats,
+                        'Student',
+                        data.studentState
+                      ).map((group) => (
+                        <TypeGroupSection
+                          key={group.key}
+                          moduleId={mod.id}
+                          group={group}
+                          role="Student"
+                          isExpanded={!collapsedGroups.has(`${mod.id}:${group.key}`)}
+                          onToggle={() => {
+                            const k = `${mod.id}:${group.key}`;
+                            setCollapsedGroups((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(k)) next.delete(k);
+                              else next.add(k);
+                              return next;
+                            });
+                          }}
+                        >
+                          <div className="divide-y divide-line">
+                            {group.items.map((mat) => {
+                              const isNew = isNewForStudent(
+                                mat,
+                                data.studentState
+                              );
+                              const dueSoon = isDueSoonUnopened(
+                                mat,
+                                data.studentState
+                              );
+                              return (
+                                <div
+                                  key={mat.id}
+                                  id={`mat-row-${mat.id}`}
+                                  className="flex min-h-[60px] flex-wrap items-center justify-between gap-3 px-4 py-3"
+                                >
+                                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                                    <FileTile type={mat.type} />
+                                    <div className="min-w-0">
+                                      <p className="line-clamp-2 text-base font-semibold text-ink">
+                                        {mat.title}
+                                      </p>
+                                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+                                        <span>
+                                          {TYPE_LABELS[mat.type] ?? 'Document'} ·{' '}
+                                          {formatRelativeDate(mat.addedAt)}
+                                        </span>
+                                        <span className="lg:hidden">
+                                          {dueSoon ? (
+                                            <StatusChip
+                                              status="new"
+                                              label="Due soon"
+                                            />
+                                          ) : (
+                                            isNew && <StatusChip status="new" />
+                                          )}
+                                        </span>
+                                      </div>
+                                      {mat.neededBy && (
+                                        <p className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-soft">
+                                          <Calendar
+                                            className="h-3.5 w-3.5 shrink-0"
+                                            aria-hidden="true"
+                                          />
+                                          <span>
+                                            Needed by{' '}
+                                            {formatNeededByDate(mat.neededBy)}
+                                          </span>
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="flex w-full flex-wrap items-center gap-2.5 lg:w-auto">
+                                    <span className="hidden lg:inline-flex">
+                                      {dueSoon ? (
+                                        <StatusChip
+                                          status="new"
+                                          label="Due soon"
+                                        />
+                                      ) : (
+                                        isNew && <StatusChip status="new" />
+                                      )}
                                     </span>
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
-                              {dueSoon ? (
-                                <StatusChip status="new" label="Due soon" />
-                              ) : (
-                                isNew && <StatusChip status="new" />
-                              )}
-                              <Button
-                                variant="secondary"
-                                icon={MessageSquare}
-                                onClick={() => setAskMaterial(mat)}
-                              >
-                                Ask about this file
-                              </Button>
-                              <Button
-                                variant="secondary"
-                                onClick={() => handleOpenMaterial(mat)}
-                              >
-                                Open
-                              </Button>
-                            </div>
+                                    <Button
+                                      variant="secondary"
+                                      icon={MessageSquare}
+                                      onClick={() => setAskMaterial(mat)}
+                                    >
+                                      Ask about this file
+                                    </Button>
+                                    <Button
+                                      variant="secondary"
+                                      onClick={() => handleOpenMaterial(mat)}
+                                    >
+                                      Open
+                                    </Button>
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
-                        );
-                      })
+                        </TypeGroupSection>
+                      ))
                     )}
                   </div>
                 )}

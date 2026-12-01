@@ -46,7 +46,7 @@ export default function StatusChip({ status, label, className = '' }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-bold leading-none text-ink ${config.bg} ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-bold leading-none text-ink ${config.bg} ${className}`}
     >
       <Icon
         className={config.filled ? 'h-2.5 w-2.5 shrink-0' : 'h-3.5 w-3.5 shrink-0'}

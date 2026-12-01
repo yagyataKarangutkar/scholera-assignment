@@ -42,6 +42,8 @@
  * @property {string | null} neededBy - ISO timestamp or null
  * @property {boolean} hasFile - True only when a real file is in IndexedDB
  * @property {string | null} [sourceFileId] - Optional IndexedDB blob reference when copied
+ * @property {string | null} [announcedAt] - ISO timestamp when announced
+ * @property {string | null} [announcementId] - Latest announcement id
  *
  * @typedef {Object} Announcement
  * @property {string} id
@@ -58,6 +60,7 @@
  * @property {number} deliveredCount
  * @property {number} openedCount
  * @property {string | null} attachedMaterialId
+ * @property {string[]} [attachments] - Material ids (max 5)
  * @property {string} authorName
  * @property {'Announcement' | 'New material' | 'Schedule change' | 'Reminder'} [category]
  * @property {boolean} [important]

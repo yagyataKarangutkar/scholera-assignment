@@ -84,7 +84,7 @@ export default function FilePreview({
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-3">
-            <FileTile />
+            <FileTile type={material.type} />
             <div className="min-w-0">
               <h2
                 id="file-preview-title"

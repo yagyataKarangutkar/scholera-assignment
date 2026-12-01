@@ -4,6 +4,8 @@ import Card from '../Card';
 import StatusChip from '../StatusChip';
 import WeekBadge from '../WeekBadge';
 import ProfessorMaterialRow from './ProfessorMaterialRow';
+import TypeGroupSection from './TypeGroupSection';
+import { groupMaterialsByType } from './moduleGrouping';
 
 export default function ProfessorModuleCard({
   module,
@@ -11,6 +13,8 @@ export default function ProfessorModuleCard({
   isCurrentWeek,
   isExpanded,
   onToggleExpand,
+  collapsedGroups,
+  onToggleGroup,
   uploadProgressMap,
   onPreview,
   onToggleStatus,
@@ -18,6 +22,7 @@ export default function ProfessorModuleCard({
   onRetry,
   onCancelUpload,
   onChangeDate,
+  onAnnounce,
   onAddMaterialToModule,
   cardId,
 }) {
@@ -58,7 +63,7 @@ export default function ProfessorModuleCard({
           <WeekBadge number={module.number} current={isCurrentWeek} />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-base font-extrabold text-ink sm:text-lg">
+              <span className="line-clamp-2 text-base font-extrabold text-ink sm:text-lg">
                 {heading}
               </span>
               {module.status === 'draft' && <StatusChip status="draft" />}
@@ -98,18 +103,30 @@ export default function ProfessorModuleCard({
             </div>
           ) : (
             <div>
-              {materials.map((mat) => (
-                <ProfessorMaterialRow
-                  key={mat.id}
-                  material={mat}
-                  uploadProgress={uploadProgressMap[mat.id] ?? 62}
-                  onPreview={onPreview}
-                  onToggleStatus={onToggleStatus}
-                  onDelete={onDelete}
-                  onRetry={onRetry}
-                  onCancelUpload={onCancelUpload}
-                  onChangeDate={onChangeDate}
-                />
+              {groupMaterialsByType(materials, 'Professor').map((group) => (
+                <TypeGroupSection
+                  key={group.key}
+                  moduleId={module.id}
+                  group={group}
+                  role="Professor"
+                  isExpanded={!collapsedGroups.has(`${module.id}:${group.key}`)}
+                  onToggle={() => onToggleGroup(module.id, group.key)}
+                >
+                  {group.items.map((mat) => (
+                    <ProfessorMaterialRow
+                      key={mat.id}
+                      material={mat}
+                      uploadProgress={uploadProgressMap[mat.id] ?? 62}
+                      onPreview={onPreview}
+                      onToggleStatus={onToggleStatus}
+                      onDelete={onDelete}
+                      onRetry={onRetry}
+                      onCancelUpload={onCancelUpload}
+                      onChangeDate={onChangeDate}
+                      onAnnounce={onAnnounce}
+                    />
+                  ))}
+                </TypeGroupSection>
               ))}
             </div>
           )}

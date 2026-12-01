@@ -214,14 +214,14 @@ export default function CalendarPage() {
 
   const legendTypes = isProfessor
     ? [
-        'important',
-        'due',
-        'new_material',
-        'scheduled',
-        'draft',
-        'announcement',
-        'class',
-      ]
+      'important',
+      'due',
+      'new_material',
+      'scheduled',
+      'draft',
+      'announcement',
+      'class',
+    ]
     : ['important', 'due', 'new_material', 'announcement', 'class'];
 
   const weeks = [];
@@ -275,11 +275,10 @@ export default function CalendarPage() {
           aria-checked={effectiveScope === 'this'}
           disabled={!courseId}
           onClick={() => setScope('this')}
-          className={`min-h-[44px] rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-50 ${
-            effectiveScope === 'this'
-              ? 'bg-ink text-white'
-              : 'bg-transparent text-ink hover:bg-page'
-          }`}
+          className={`min-h-[44px] rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-50 ${effectiveScope === 'this'
+            ? 'bg-ink text-white'
+            : 'bg-transparent text-ink hover:bg-page'
+            }`}
         >
           This class
         </button>
@@ -288,11 +287,10 @@ export default function CalendarPage() {
           role="radio"
           aria-checked={effectiveScope === 'all'}
           onClick={() => setScope('all')}
-          className={`min-h-[44px] rounded-full px-4 text-sm font-semibold transition-colors ${
-            effectiveScope === 'all'
-              ? 'bg-ink text-white'
-              : 'bg-transparent text-ink hover:bg-page'
-          }`}
+          className={`min-h-[44px] rounded-full px-4 text-sm font-semibold transition-colors ${effectiveScope === 'all'
+            ? 'bg-ink text-white'
+            : 'bg-transparent text-ink hover:bg-page'
+            }`}
         >
           All my classes
         </button>
@@ -341,9 +339,8 @@ export default function CalendarPage() {
               <div
                 key={week[0].dateKey}
                 role="row"
-                className={`grid grid-cols-7 ${
-                  wIdx < weeks.length - 1 ? 'border-b border-line' : ''
-                }`}
+                className={`grid grid-cols-7 ${wIdx < weeks.length - 1 ? 'border-b border-line' : ''
+                  }`}
               >
                 {week.map((day, dIdx) => {
                   const globalIdx = wIdx * 7 + dIdx;
@@ -354,11 +351,9 @@ export default function CalendarPage() {
                     (n) => n.type === 'due'
                   ).length;
 
-                  const dayAriaLabel = `${fullDayFormatter.format(day.date)}, ${
-                    dayNotes.length
-                  } ${dayNotes.length === 1 ? 'note' : 'notes'}${
-                    dueCount > 0 ? `, including ${dueCount} due` : ''
-                  }`;
+                  const dayAriaLabel = `${fullDayFormatter.format(day.date)}, ${dayNotes.length
+                    } ${dayNotes.length === 1 ? 'note' : 'notes'}${dueCount > 0 ? `, including ${dueCount} due` : ''
+                    }`;
 
                   const uniqueDotTypes = [];
                   for (const n of dayNotes) {
@@ -373,13 +368,10 @@ export default function CalendarPage() {
                       key={day.dateKey}
                       role="gridcell"
                       aria-selected={isSelected}
-                      className={`min-w-0 ${
-                        dIdx < 6 ? 'border-r border-line' : ''
-                      } ${
-                        isSelected ? 'bg-yellow-tint' : 'bg-card'
-                      } ${
-                        isToday ? 'ring-2 ring-inset ring-ink' : ''
-                      }`}
+                      className={`min-w-0 ${dIdx < 6 ? 'border-r border-line' : ''
+                        } ${isSelected ? 'bg-yellow-tint' : 'bg-card'
+                        } ${isToday ? 'ring-2 ring-inset ring-ink' : ''
+                        }`}
                     >
                       <button
                         ref={(el) => {
@@ -395,11 +387,9 @@ export default function CalendarPage() {
                         className="flex min-h-[52px] w-full flex-col items-start p-1.5 text-left transition-colors hover:bg-page/70 lg:min-h-[56px] lg:p-2"
                       >
                         <span
-                          className={`text-sm leading-none ${
-                            isToday ? 'font-extrabold' : 'font-semibold'
-                          } ${
-                            day.inCurrentMonth ? 'text-ink' : 'text-ink-soft'
-                          }`}
+                          className={`text-sm leading-none ${isToday ? 'font-extrabold' : 'font-semibold'
+                            } ${day.inCurrentMonth ? 'text-ink' : 'text-ink-soft'
+                            }`}
                         >
                           {day.dayNumber}
                         </span>

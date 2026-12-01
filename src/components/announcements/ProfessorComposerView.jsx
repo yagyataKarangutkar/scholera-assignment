@@ -12,8 +12,10 @@ import ConfirmSendDialog from './ConfirmSendDialog';
 import ProfessorAnnouncementStatusPanel from './ProfessorAnnouncementStatusPanel';
 import { useAppState } from '../../hooks/useAppState';
 import { useData } from '../../hooks/useData';
-import { formatDateTime } from '../../utils/dates';
+import { formatDateTime, formatMonthDay } from '../../utils/dates';
+import { formatSize } from '../../utils/files';
 import { upcomingMeetings } from '../../utils/selectors';
+import { useDialogA11y } from '../modules/useDialogA11y';
 
 function defaultFutureDateTime() {
   const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -56,16 +58,30 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
     return defaultFutureDateTime();
   }, [existingAnnouncement]);
 
-  const [title, setTitle] = useState(
-    existingAnnouncement?.title ?? prefill?.title ?? ''
-  );
-  const [body, setBody] = useState(
-    existingAnnouncement?.body ?? prefill?.body ?? ''
-  );
-  const [attachedMaterialId, setAttachedMaterialId] = useState(
-    existingAnnouncement?.attachedMaterialId ??
-      prefill?.attachedMaterialId ??
-      ''
+  const initialTitle = existingAnnouncement?.title ?? prefill?.title ?? '';
+  const initialBody = existingAnnouncement?.body ?? prefill?.body ?? '';
+  const initialAttachments = existingAnnouncement
+    ? Array.isArray(existingAnnouncement.attachments) &&
+      existingAnnouncement.attachments.length > 0
+      ? existingAnnouncement.attachments
+      : existingAnnouncement.attachedMaterialId
+        ? [existingAnnouncement.attachedMaterialId]
+        : []
+    : Array.isArray(prefill?.attachments) && prefill.attachments.length > 0
+      ? prefill.attachments
+      : prefill?.attachedMaterialId
+        ? [prefill.attachedMaterialId]
+        : [];
+
+  const [title, setTitle] = useState(initialTitle);
+  const [body, setBody] = useState(initialBody);
+  const [attachments, setAttachments] = useState(initialAttachments);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
+  const discardDialogRef = useRef(null);
+  useDialogA11y(
+    discardConfirmOpen,
+    () => setDiscardConfirmOpen(false),
+    discardDialogRef
   );
   const defaultNextClassIso =
     upcomingMeetings(course, 1, new Date())[0]?.start.toISOString() ?? null;
@@ -77,7 +93,8 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
   );
   const [category, setCategory] = useState(
     existingAnnouncement?.category ??
-      (prefill?.attachedMaterialId ? 'New material' : 'Announcement')
+      prefill?.category ??
+      (initialAttachments.length > 0 ? 'New material' : 'Announcement')
   );
   const [important, setImportant] = useState(
     Boolean(existingAnnouncement?.important)
@@ -116,11 +133,28 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
     return map;
   }, [data.modules, course.id]);
 
-  const selectedMaterial = useMemo(
+  const selectedMaterials = useMemo(
     () =>
-      publishedMaterials.find((m) => m.id === attachedMaterialId) ?? null,
-    [publishedMaterials, attachedMaterialId]
+      attachments
+        .map((id) => publishedMaterials.find((m) => m.id === id))
+        .filter(Boolean),
+    [publishedMaterials, attachments]
   );
+
+  const alreadyAnnouncedMaterial = useMemo(
+    () => selectedMaterials.find((m) => Boolean(m.announcedAt)) ?? null,
+    [selectedMaterials]
+  );
+
+  const isDirty = title !== initialTitle || body !== initialBody;
+
+  const handleRequestClose = () => {
+    if (isDirty) {
+      setDiscardConfirmOpen(true);
+    } else {
+      navigate('/announcements');
+    }
+  };
 
   const existingImportant = useMemo(
     () =>
@@ -135,10 +169,21 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
 
   // Stage 2 & 3 detail view for sent/sending announcements
   if (isSentOrSending) {
-    const annMaterial =
-      data.materials.find(
-        (m) => m.id === existingAnnouncement.attachedMaterialId
-      ) ?? null;
+    const annIds =
+      Array.isArray(existingAnnouncement.attachments) &&
+      existingAnnouncement.attachments.length > 0
+        ? existingAnnouncement.attachments
+        : existingAnnouncement.attachedMaterialId
+          ? [existingAnnouncement.attachedMaterialId]
+          : [];
+    const annMaterials = annIds.map((id) => {
+      const mat = data.materials.find((m) => m.id === id) ?? null;
+      return {
+        id,
+        material: mat,
+        moduleTitle: mat ? moduleTitleById.get(mat.moduleId) ?? '' : '',
+      };
+    });
 
     return (
       <section className="space-y-5">
@@ -160,10 +205,7 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
         <div className="max-w-3xl">
           <AnnouncementReadingCard
             announcement={existingAnnouncement}
-            attachedMaterial={annMaterial}
-            attachedModuleTitle={
-              annMaterial ? moduleTitleById.get(annMaterial.moduleId) : ''
-            }
+            attachedMaterials={annMaterials}
             deliveryBlock={
               <ProfessorAnnouncementStatusPanel
                 announcement={existingAnnouncement}
@@ -228,7 +270,8 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
       courseId: course.id,
       title: title.trim(),
       body: body.trim(),
-      attachedMaterialId: attachedMaterialId || null,
+      attachedMaterialId: attachments[0] ?? null,
+      attachments,
       neededBy: eventAt || null,
       eventAt: eventAt || null,
       category,
@@ -277,7 +320,7 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
   const primaryLabel =
     when === 'schedule'
       ? `Schedule for ${scheduledIso ? formatDateTime(scheduledIso) : 'later'}`
-      : `Publish to ${course.studentCount} students`;
+      : `Send to ${course.studentCount} students`;
 
   const previewAnnouncement = {
     id: existingAnnouncement?.id ?? 'preview',
@@ -286,7 +329,8 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
     body: body.trim() || 'Your message will appear here.',
     authorName: course.professorName,
     audienceCount: course.studentCount,
-    attachedMaterialId: attachedMaterialId || null,
+    attachedMaterialId: attachments[0] ?? null,
+    attachments,
     neededBy: eventAt || null,
     eventAt: eventAt || null,
     category,
@@ -294,22 +338,39 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
     sentAt: null,
   };
 
+  const previewMaterials = selectedMaterials.map((mat) => ({
+    id: mat.id,
+    material: mat,
+    moduleTitle: moduleTitleById.get(mat.moduleId) ?? '',
+  }));
+
   return (
     <section className="space-y-5">
       <div>
-        <Link
-          to="/announcements"
+        <button
+          type="button"
+          onClick={handleRequestClose}
           className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-ink underline"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Back to announcements</span>
-        </Link>
+        </button>
       </div>
 
       <PageHeader
         title={existingAnnouncement ? 'Edit announcement' : 'New announcement'}
         subtitle={`${course.code} · ${course.studentCount} students`}
       />
+
+      {alreadyAnnouncedMaterial && (
+        <div
+          role="note"
+          className="rounded-xl border border-line bg-yellow-tint px-4 py-3 text-sm font-semibold text-ink"
+        >
+          You already announced this file on{' '}
+          {formatMonthDay(alreadyAnnouncedMaterial.announcedAt)}.
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] lg:items-start">
         <Card className="space-y-5">
@@ -373,37 +434,52 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
             )}
           </div>
 
-          <div>
+          <div className="space-y-3">
             <label
               htmlFor="ann-attachment"
-              className="mb-1.5 block text-sm font-semibold text-ink"
+              className="block text-sm font-semibold text-ink"
             >
-              Attach a material (optional)
+              Attach materials (optional, up to 5)
             </label>
-            {selectedMaterial ? (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-page p-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  <FileTile />
-                  <p className="truncate text-base font-semibold text-ink">
-                    {selectedMaterial.fileName || selectedMaterial.title}
-                  </p>
+            {selectedMaterials.map((mat) => (
+              <div
+                key={mat.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-page p-3"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <FileTile type={mat.type} />
+                  <div className="min-w-0">
+                    <p className="truncate text-base font-semibold text-ink">
+                      {mat.fileName || mat.title}
+                    </p>
+                    <p className="text-sm text-ink-soft">
+                      {mat.type.toUpperCase()}
+                      {mat.type !== 'link' && mat.sizeKb > 0
+                        ? ` · ${formatSize(mat.sizeKb)}`
+                        : ''}
+                    </p>
+                  </div>
                 </div>
                 <Button
                   variant="secondary"
                   icon={X}
-                  onClick={() => setAttachedMaterialId('')}
+                  onClick={() =>
+                    setAttachments((prev) => prev.filter((id) => id !== mat.id))
+                  }
                 >
                   Remove
                 </Button>
               </div>
-            ) : (
+            ))}
+            {attachments.length < 5 && (
               <select
                 id="ann-attachment"
-                value={attachedMaterialId}
+                value=""
                 onChange={(e) => {
                   const nextId = e.target.value;
-                  setAttachedMaterialId(nextId);
-                  if (nextId && !eventAt) {
+                  if (!nextId || attachments.includes(nextId)) return;
+                  setAttachments((prev) => [...prev, nextId].slice(0, 5));
+                  if (!eventAt) {
                     const mat = publishedMaterials.find((m) => m.id === nextId);
                     if (mat?.neededBy) {
                       setEventAt(mat.neededBy);
@@ -412,12 +488,16 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
                 }}
                 className="min-h-[44px] w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-base text-ink"
               >
-                <option value="">None</option>
-                {publishedMaterials.map((mat) => (
-                  <option key={mat.id} value={mat.id}>
-                    {mat.title}
-                  </option>
-                ))}
+                <option value="">
+                  {attachments.length > 0 ? 'Add another material…' : 'None'}
+                </option>
+                {publishedMaterials
+                  .filter((mat) => !attachments.includes(mat.id))
+                  .map((mat) => (
+                    <option key={mat.id} value={mat.id}>
+                      {mat.title}
+                    </option>
+                  ))}
               </select>
             )}
           </div>
@@ -612,7 +692,7 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
             )}
           </fieldset>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="sticky bottom-0 z-20 -mx-5 flex flex-wrap items-center gap-3 border-t border-line bg-card px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:pt-2">
             <Button
               variant="primary"
               onClick={() => {
@@ -626,12 +706,13 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
             <Button variant="secondary" onClick={handleSaveDraft}>
               Save draft
             </Button>
-            <Link
-              to="/announcements"
+            <button
+              type="button"
+              onClick={handleRequestClose}
               className="inline-flex min-h-[44px] items-center px-2 text-base font-semibold text-ink underline"
             >
               Cancel
-            </Link>
+            </button>
           </div>
         </Card>
 
@@ -644,12 +725,7 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
           </div>
           <AnnouncementReadingCard
             announcement={previewAnnouncement}
-            attachedMaterial={selectedMaterial}
-            attachedModuleTitle={
-              selectedMaterial
-                ? moduleTitleById.get(selectedMaterial.moduleId)
-                : ''
-            }
+            attachedMaterials={previewMaterials}
           />
           <p className="text-sm font-semibold text-ink-soft">
             {course.studentCount} students will be notified.
@@ -663,8 +739,10 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
         studentCount={course.studentCount}
         title={title.trim()}
         attachmentName={
-          selectedMaterial
-            ? selectedMaterial.fileName || selectedMaterial.title
+          selectedMaterials.length > 0
+            ? selectedMaterials
+                .map((m) => m.fileName || m.title)
+                .join(', ')
             : ''
         }
         whenLabel={
@@ -675,6 +753,48 @@ export default function ProfessorComposerView({ course, existingAnnouncement }) 
         onConfirm={handleConfirmSend}
         onClose={() => setConfirmOpen(false)}
       />
+
+      {discardConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDiscardConfirmOpen(false);
+          }}
+        >
+          <div
+            ref={discardDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="discard-ann-title"
+            tabIndex={-1}
+            className="w-full max-w-md rounded-2xl border border-line bg-card p-6"
+          >
+            <h2
+              id="discard-ann-title"
+              className="text-xl font-extrabold text-ink"
+            >
+              Discard this announcement?
+            </h2>
+            <p className="mt-2 text-base text-ink-soft">
+              Your changes haven&apos;t been saved.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-end gap-2.5">
+              <Button
+                variant="secondary"
+                onClick={() => setDiscardConfirmOpen(false)}
+              >
+                Keep editing
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => navigate('/announcements')}
+              >
+                Discard
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

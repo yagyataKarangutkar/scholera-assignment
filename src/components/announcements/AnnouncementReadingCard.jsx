@@ -4,6 +4,7 @@ import Card from '../Card';
 import FileTile from '../FileTile';
 import StatusChip from '../StatusChip';
 import { formatNeededByDate } from '../../utils/dates';
+import { formatSize } from '../../utils/files';
 import { resolveCategory } from './announcementUtils';
 
 const TYPE_LABELS = {
@@ -17,9 +18,11 @@ const TYPE_LABELS = {
 export default function AnnouncementReadingCard({
   announcement,
   isUnread = false,
+  attachedMaterials = null,
   attachedMaterial = null,
   attachedModuleTitle = '',
   onOpenAttachment,
+  onShowInModule,
   deliveryBlock = null,
 }) {
   if (!announcement) return null;
@@ -29,11 +32,19 @@ export default function AnnouncementReadingCard({
   const postedLabel = postedIso ? formatNeededByDate(postedIso) : '';
   const neededIso = announcement.neededBy || announcement.eventAt;
 
-  const hasAttachmentId = Boolean(announcement.attachedMaterialId);
-  const attachmentAvailable =
-    attachedMaterial &&
-    attachedMaterial.status === 'published' &&
-    attachedMaterial.uploadState === 'ready';
+  const resolvedAttachments = Array.isArray(attachedMaterials)
+    ? attachedMaterials
+    : announcement.attachedMaterialId
+      ? [
+          {
+            id: announcement.attachedMaterialId,
+            material: attachedMaterial,
+            moduleTitle: attachedModuleTitle,
+          },
+        ]
+      : [];
+
+  let firstAvailableSeen = false;
 
   return (
     <div className="space-y-4">
@@ -77,41 +88,66 @@ export default function AnnouncementReadingCard({
         </div>
       </Card>
 
-      {/* Separate bordered attached file block */}
-      {hasAttachmentId && (
-        <Card>
-          {attachmentAvailable ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                <FileTile />
-                <div className="min-w-0">
-                  <p className="truncate text-base font-bold text-ink">
-                    {attachedMaterial.fileName || attachedMaterial.title}
-                  </p>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
-                    <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-bold text-ink">
-                      {TYPE_LABELS[attachedMaterial.type] ?? 'Document'}
-                    </span>
-                    {attachedModuleTitle && <span>{attachedModuleTitle}</span>}
+      {/* Separate bordered attached file block(s) */}
+      {resolvedAttachments.map((entry) => {
+        const mat = entry.material;
+        const available =
+          mat && mat.status === 'published' && mat.uploadState === 'ready';
+        const isPrimary = available && !firstAvailableSeen;
+        if (isPrimary) firstAvailableSeen = true;
+
+        return (
+          <Card key={entry.id} className="space-y-2.5">
+            {available ? (
+              <>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                    <FileTile type={mat.type} />
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 text-base font-bold text-ink">
+                        {mat.fileName || mat.title}
+                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+                        <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-bold text-ink">
+                          {TYPE_LABELS[mat.type] ?? 'Document'}
+                        </span>
+                        {mat.type !== 'link' && mat.sizeKb > 0 && (
+                          <span>{formatSize(mat.sizeKb)}</span>
+                        )}
+                        {entry.moduleTitle && <span>{entry.moduleTitle}</span>}
+                      </div>
+                    </div>
                   </div>
+                  {onOpenAttachment && (
+                    <Button
+                      variant={isPrimary ? 'primary' : 'secondary'}
+                      onClick={() => onOpenAttachment(mat)}
+                      className="w-full sm:w-auto"
+                    >
+                      Open file
+                    </Button>
+                  )}
                 </div>
-              </div>
-              {onOpenAttachment && (
-                <Button
-                  variant="primary"
-                  onClick={() => onOpenAttachment(attachedMaterial)}
-                >
-                  Open file
-                </Button>
-              )}
-            </div>
-          ) : (
-            <p className="text-sm font-semibold text-ink-soft">
-              This file is no longer available.
-            </p>
-          )}
-        </Card>
-      )}
+                {onShowInModule && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => onShowInModule(mat)}
+                      className="min-h-[44px] text-sm font-semibold text-ink underline"
+                    >
+                      Show in module
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="text-sm font-semibold text-ink-soft">
+                This file is no longer available. Ask your professor.
+              </p>
+            )}
+          </Card>
+        );
+      })}
 
       {/* Professor delivery block (separate bordered block below file block) */}
       {deliveryBlock}
