@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
+import { useGSAP } from '@gsap/react';
 import Button from '../Button';
 import DateSelectField from '../DateSelectField';
 import { useDialogA11y } from './useDialogA11y';
+import { dialogPopIn } from '../../utils/motion';
 
 export default function ChangeDateDialog({
   material,
@@ -14,10 +16,20 @@ export default function ChangeDateDialog({
 
   useDialogA11y(Boolean(material), onClose, dialogRef);
 
+  useGSAP(
+    () => {
+      if (material && dialogRef.current) {
+        dialogPopIn(dialogRef.current);
+      }
+    },
+    { dependencies: [material?.id] }
+  );
+
   if (!material) return null;
 
   return (
     <div
+      data-lenis-prevent
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useGSAP } from '@gsap/react';
 import { BookOpen, Megaphone, Search, X } from 'lucide-react';
 import Card from './Card';
 import FilePreview from './FilePreview';
@@ -8,6 +9,7 @@ import StatusChip from './StatusChip';
 import AskAboutFilePanel from './modules/AskAboutFilePanel';
 import { useAppState } from '../hooks/useAppState';
 import { useData } from '../hooks/useData';
+import { DURATION, fadeSlideIn } from '../utils/motion';
 import { recordRecentActivity } from '../utils/recentActivity';
 import { searchCourse } from '../utils/search';
 import { modulesForCourse } from '../utils/selectors';
@@ -58,6 +60,7 @@ export default function GlobalSearch({ children }) {
   const [previewMaterial, setPreviewMaterial] = useState(null);
   const [askMaterial, setAskMaterial] = useState(null);
   const inputRef = useRef(null);
+  const resultsRef = useRef(null);
 
   const isSearchRoute =
     location.pathname.startsWith('/modules') ||
@@ -119,6 +122,15 @@ export default function GlobalSearch({ children }) {
       kindFilter !== 'all' ||
       typeFilter !== 'all' ||
       moduleFilter !== 'all');
+
+  useGSAP(
+    () => {
+      if (isActive && resultsRef.current) {
+        fadeSlideIn(resultsRef.current, { y: 4, duration: DURATION.fast });
+      }
+    },
+    { dependencies: [isActive] }
+  );
 
   const results = useMemo(() => {
     if (!isActive || !currentCourse) return [];
@@ -285,7 +297,7 @@ export default function GlobalSearch({ children }) {
       </div>
 
       {isActive ? (
-        <div className="space-y-3">
+        <div ref={resultsRef} className="space-y-3">
           <p
             aria-live="polite"
             className="text-sm font-semibold text-ink-soft"

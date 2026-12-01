@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useGSAP } from '@gsap/react';
 import { Megaphone, Plus } from 'lucide-react';
 import Button from '../Button';
 import Card from '../Card';
@@ -8,6 +9,7 @@ import AnnouncementFeedRow from './AnnouncementFeedRow';
 import { groupAnnouncements } from './announcementUtils';
 import { useData } from '../../hooks/useData';
 import { announcementsForRole } from '../../utils/selectors';
+import { staggerIn } from '../../utils/motion';
 
 const TABS = [
   { key: 'sent', label: 'Sent' },
@@ -23,6 +25,19 @@ export default function ProfessorAnnouncementsList({ course }) {
   const initialTab = location.state?.tab || 'sent';
   const [activeTab, setActiveTab] = useState(initialTab);
   const confirmationMessage = location.state?.confirmation || '';
+  const listRef = useRef(null);
+
+  useGSAP(
+    () => {
+      if (!listRef.current) return;
+      staggerIn(listRef.current.querySelectorAll('[data-prof-ann-row]'), {
+        y: 8,
+        limit: 8,
+        stagger: 0.04,
+      });
+    },
+    { scope: listRef, dependencies: [activeTab, course.id] }
+  );
 
   const allAnnouncements = announcementsForRole(data, course.id, 'Professor');
   const sent = allAnnouncements.filter(
@@ -148,6 +163,7 @@ export default function ProfessorAnnouncementsList({ course }) {
       </div>
 
       <div
+        ref={listRef}
         id={`panel-${activeTab}`}
         role="tabpanel"
         aria-labelledby={`tab-${activeTab}`}
@@ -180,39 +196,40 @@ export default function ProfessorAnnouncementsList({ course }) {
                       : null;
 
                     return (
-                      <AnnouncementFeedRow
-                        key={ann.id}
-                        announcement={ann}
-                        role="Professor"
-                        attachmentName={att?.fileName || att?.title || ''}
-                        onSelect={() => navigate(targetUrl)}
-                        professorActions={
-                          ann.status === 'scheduled' ? (
-                            <>
-                              <Button
-                                variant="secondary"
-                                onClick={() => {
-                                  publishAnnouncement(ann.id);
-                                  navigate(`/announcements/${ann.id}`);
-                                }}
-                              >
-                                Publish now
-                              </Button>
-                              <Button
-                                variant="secondary"
-                                onClick={() =>
-                                  updateAnnouncement(ann.id, {
-                                    status: 'draft',
-                                    scheduledFor: null,
-                                  })
-                                }
-                              >
-                                Cancel schedule
-                              </Button>
-                            </>
-                          ) : null
-                        }
-                      />
+                      <div key={ann.id} data-prof-ann-row>
+                        <AnnouncementFeedRow
+                          announcement={ann}
+                          role="Professor"
+                          attachmentName={att?.fileName || att?.title || ''}
+                          onSelect={() => navigate(targetUrl)}
+                          professorActions={
+                            ann.status === 'scheduled' ? (
+                              <>
+                                <Button
+                                  variant="secondary"
+                                  onClick={() => {
+                                    publishAnnouncement(ann.id);
+                                    navigate(`/announcements/${ann.id}`);
+                                  }}
+                                >
+                                  Publish now
+                                </Button>
+                                <Button
+                                  variant="secondary"
+                                  onClick={() =>
+                                    updateAnnouncement(ann.id, {
+                                      status: 'draft',
+                                      scheduledFor: null,
+                                    })
+                                  }
+                                >
+                                  Cancel schedule
+                                </Button>
+                              </>
+                            ) : null
+                          }
+                        />
+                      </div>
                     );
                   })}
                 </div>

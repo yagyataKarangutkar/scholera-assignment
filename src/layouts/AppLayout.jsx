@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useGSAP } from '@gsap/react';
 import { BookOpen, Calendar, Info, LayoutGrid, Megaphone } from 'lucide-react';
 import Button from '../components/Button';
 import GlobalSearch from '../components/GlobalSearch';
 import { useDialogA11y } from '../components/modules/useDialogA11y';
 import { useAppState } from '../hooks/useAppState';
 import { useData } from '../hooks/useData';
+import { dialogPopIn, DURATION, fadeSlideIn } from '../utils/motion';
 import { unreadCount } from '../utils/selectors';
 
 const desktopNavItems = [
@@ -84,10 +86,20 @@ export function ResetDemoDialog({ isOpen, onConfirm, onClose }) {
   const dialogRef = useRef(null);
   useDialogA11y(isOpen, onClose, dialogRef);
 
+  useGSAP(
+    () => {
+      if (isOpen && dialogRef.current) {
+        dialogPopIn(dialogRef.current);
+      }
+    },
+    { dependencies: [isOpen] }
+  );
+
   if (!isOpen) return null;
 
   return (
     <div
+      data-lenis-prevent
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -129,6 +141,19 @@ export default function AppLayout() {
   const { data, resetData } = useData();
   const location = useLocation();
   const [resetOpen, setResetOpen] = useState(false);
+  const routeContainerRef = useRef(null);
+
+  useGSAP(
+    () => {
+      if (routeContainerRef.current) {
+        fadeSlideIn(routeContainerRef.current, {
+          y: 8,
+          duration: DURATION.base,
+        });
+      }
+    },
+    { dependencies: [location.pathname, role] }
+  );
 
   const studentUnread =
     role === 'Student' && courseId ? unreadCount(data, courseId) : 0;
@@ -269,7 +294,10 @@ export default function AppLayout() {
         tabIndex={-1}
         className="min-h-screen pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-8 lg:pl-56"
       >
-        <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 lg:px-9 lg:py-8">
+        <div
+          ref={routeContainerRef}
+          className="mx-auto max-w-5xl px-4 py-4 sm:px-6 lg:px-9 lg:py-8"
+        >
           <GlobalSearch>
             <Outlet />
           </GlobalSearch>
@@ -288,23 +316,32 @@ export default function AppLayout() {
               key={to}
               to={to}
               className={({ isActive }) =>
-                `flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 py-2 text-sm font-semibold text-ink transition-colors ${
+                `flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 py-2 text-sm font-semibold text-ink transition-colors duration-150 ${
                   isActive ? 'bg-yellow-tint' : 'bg-card hover:bg-page'
                 }`
               }
             >
-              <span className="relative inline-flex items-center justify-center">
-                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                {showUnread && (
-                  <span
-                    aria-label={`${studentUnread} unread`}
-                    className="absolute -right-4 -top-1.5 rounded-full bg-yellow px-1.5 py-0.5 text-[11px] font-extrabold leading-none text-ink"
-                  >
-                    {studentUnread}
+              {({ isActive }) => (
+                <>
+                  <span className="relative inline-flex items-center justify-center">
+                    <Icon
+                      className={`h-5 w-5 shrink-0 transition-transform duration-150 ${
+                        isActive ? 'scale-105' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    {showUnread && (
+                      <span
+                        aria-label={`${studentUnread} unread`}
+                        className="absolute -right-4 -top-1.5 rounded-full bg-yellow px-1.5 py-0.5 text-[11px] font-extrabold leading-none text-ink"
+                      >
+                        {studentUnread}
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-              <span>{label}</span>
+                  <span>{label}</span>
+                </>
+              )}
             </NavLink>
           );
         })}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useGSAP } from '@gsap/react';
 import { BookOpen, Plus, X } from 'lucide-react';
 import Button from '../Button';
 import Card from '../Card';
@@ -19,6 +20,7 @@ import {
   formatWeekdayShortTime,
 } from '../../utils/dates';
 import { saveFile } from '../../utils/fileStore';
+import { scrollElementIntoView, staggerIn } from '../../utils/motion';
 import { recordRecentActivity } from '../../utils/recentActivity';
 import ReuseTermPanel from './ReuseTermPanel';
 import { groupKeyForMaterialType, TYPE_GROUPS } from './moduleGrouping';
@@ -86,6 +88,16 @@ export default function ProfessorModulesView({ course }) {
   const [storageError, setStorageError] = useState('');
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const timersRef = useRef(new Map());
+  const modulesListRef = useRef(null);
+
+  useGSAP(
+    () => {
+      if (modulesListRef.current) {
+        staggerIn(modulesListRef.current.children, { limit: 8, stagger: 0.04 });
+      }
+    },
+    { scope: modulesListRef }
+  );
 
   useEffect(() => {
     setExpandedIds(currentMod ? new Set([currentMod.id]) : new Set());
@@ -123,7 +135,7 @@ export default function ProfessorModulesView({ course }) {
       const targetEl = focusMatId
         ? document.getElementById(`mat-row-${focusMatId}`)
         : document.getElementById(`prof-mod-${modId}`);
-      targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      scrollElementIntoView(targetEl);
     });
   }, [location.state, data.materials]);
 
@@ -676,7 +688,7 @@ export default function ProfessorModulesView({ course }) {
         </button>
       </div>
 
-      <div className="space-y-3">
+      <div ref={modulesListRef} className="space-y-3">
         {visibleModules.map((mod) => {
           const mats = materialsForModule(data, mod.id, 'Professor');
           return (

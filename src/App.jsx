@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import { DataProvider } from './hooks/useData';
 import { AppStateProvider } from './hooks/useAppState';
+import SmoothScroll from './components/SmoothScroll';
 import AppLayout from './layouts/AppLayout';
 import CoursesPage from './pages/CoursesPage';
 import ModulesPage from './pages/ModulesPage';
@@ -11,9 +12,10 @@ import NotFoundPage from './pages/NotFoundPage';
 
 export default function App() {
   return (
-    <DataProvider>
-      <AppStateProvider>
-        <Routes>
+    <SmoothScroll>
+      <DataProvider>
+        <AppStateProvider>
+          <Routes>
           <Route element={<AppLayout />}>
             <Route path="/" element={<CoursesPage />} />
             <Route path="/courses" element={<CoursesPage />} />
@@ -36,7 +38,8 @@ export default function App() {
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
-      </AppStateProvider>
-    </DataProvider>
+        </AppStateProvider>
+      </DataProvider>
+    </SmoothScroll>
   );
 }

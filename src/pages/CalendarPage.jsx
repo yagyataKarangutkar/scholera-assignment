@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useGSAP } from '@gsap/react';
 import {
   AlertTriangle,
   CalendarClock,
@@ -18,6 +19,7 @@ import StatusChip from '../components/StatusChip';
 import { useAppState } from '../hooks/useAppState';
 import { useData } from '../hooks/useData';
 import { getCalendarNotes, getMonthGridDays, toLocalDateKey } from '../utils/calendar';
+import { DURATION, fadeSlideIn } from '../utils/motion';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -97,9 +99,34 @@ export default function CalendarPage() {
   const [selectedKey, setSelectedKey] = useState(todayKey);
   const [scope, setScope] = useState('all');
   const [previewMaterial, setPreviewMaterial] = useState(null);
+  const [monthDir, setMonthDir] = useState(0);
 
+  const gridRef = useRef(null);
   const dayPanelRef = useRef(null);
+  const dayListRef = useRef(null);
   const dayRefs = useRef(new Map());
+
+  useGSAP(
+    () => {
+      if (monthDir !== 0 && gridRef.current) {
+        fadeSlideIn(gridRef.current, {
+          x: monthDir > 0 ? 16 : -16,
+          y: 0,
+          duration: DURATION.base,
+        });
+      }
+    },
+    { dependencies: [viewYear, viewMonth] }
+  );
+
+  useGSAP(
+    () => {
+      if (dayListRef.current) {
+        fadeSlideIn(dayListRef.current, { y: 4, duration: DURATION.fast });
+      }
+    },
+    { dependencies: [selectedKey] }
+  );
 
   const isProfessor = role === 'Professor';
   const effectiveScope = !courseId ? 'all' : scope;
@@ -152,6 +179,7 @@ export default function CalendarPage() {
   const monthTitle = monthTitleFormatter.format(new Date(viewYear, viewMonth, 1));
 
   const shiftMonth = (delta) => {
+    setMonthDir(delta);
     const d = new Date(viewYear, viewMonth + delta, 1);
     setViewYear(d.getFullYear());
     setViewMonth(d.getMonth());
@@ -159,6 +187,7 @@ export default function CalendarPage() {
 
   const handleToday = () => {
     const now = new Date();
+    setMonthDir(0);
     setViewYear(now.getFullYear());
     setViewMonth(now.getMonth());
     setSelectedKey(toLocalDateKey(now));
@@ -318,7 +347,10 @@ export default function CalendarPage() {
 
       {/* Month grid + Day panel */}
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <div className="w-full overflow-hidden rounded-2xl border border-line bg-card lg:w-[400px] lg:shrink-0">
+        <div
+          ref={gridRef}
+          className="w-full overflow-hidden rounded-2xl border border-line bg-card lg:w-[400px] lg:shrink-0"
+        >
           <div role="grid" aria-label={monthTitle}>
             <div
               role="row"
@@ -423,9 +455,15 @@ export default function CalendarPage() {
             </h2>
 
             {selectedNotes.length === 0 ? (
-              <p className="text-base text-ink-soft">Nothing on this day.</p>
+              <p ref={dayListRef} className="text-base text-ink-soft">
+                Nothing on this day.
+              </p>
             ) : (
-              <div className="max-h-[340px] divide-y divide-line overflow-y-auto border-t border-line pr-1 lg:max-h-[400px]">
+              <div
+                ref={dayListRef}
+                data-lenis-prevent
+                className="max-h-[340px] divide-y divide-line overflow-y-auto border-t border-line pr-1 lg:max-h-[400px]"
+              >
                 {selectedNotes.map((note) => {
                   const style = NOTE_STYLES[note.type];
                   const Icon = style.icon;

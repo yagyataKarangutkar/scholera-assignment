@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
+import { useGSAP } from '@gsap/react';
 import { AlertTriangle, Check, X } from 'lucide-react';
 import Button from '../Button';
 import { useDialogA11y } from './useDialogA11y';
 import { formatNeededByDate } from '../../utils/dates';
+import { slideInPanel } from '../../utils/motion';
 import { coursesForRole, getCopyPreview, modulesForCourse } from '../../utils/selectors';
 
 function todayDateInput() {
@@ -22,6 +24,19 @@ export default function ReuseTermPanel({
 }) {
   const panelRef = useRef(null);
   useDialogA11y(isOpen, onClose, panelRef);
+
+  useGSAP(
+    () => {
+      if (isOpen && panelRef.current) {
+        const side =
+          typeof window !== 'undefined' && window.innerWidth < 1024
+            ? 'bottom'
+            : 'right';
+        slideInPanel(panelRef.current, side);
+      }
+    },
+    { dependencies: [isOpen] }
+  );
 
   const sourceOptions = useMemo(() => {
     const profCourses = coursesForRole(data, 'Professor');
@@ -83,6 +98,7 @@ export default function ReuseTermPanel({
 
   return (
     <div
+      data-lenis-prevent
       className="fixed inset-0 z-50 flex justify-end bg-ink/40"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { useGSAP } from '@gsap/react';
 import { ArrowLeft, X } from 'lucide-react';
 import Button from '../Button';
 import { useDialogA11y } from './useDialogA11y';
 import { getFileAnswers, matchFileAnswer } from '../../data/fileAnswers';
+import { slideInPanel } from '../../utils/motion';
 
 const TYPE_LABELS = {
   pdf: 'PDF',
@@ -20,6 +22,19 @@ export default function AskAboutFilePanel({ material, onClose }) {
   const [entries, setEntries] = useState([]);
 
   useDialogA11y(Boolean(material), onClose, panelRef);
+
+  useGSAP(
+    () => {
+      if (material && panelRef.current) {
+        const side =
+          typeof window !== 'undefined' && window.innerWidth < 1024
+            ? 'bottom'
+            : 'right';
+        slideInPanel(panelRef.current, side);
+      }
+    },
+    { dependencies: [material?.id] }
+  );
 
   useEffect(() => {
     return () => {
@@ -61,6 +76,7 @@ export default function AskAboutFilePanel({ material, onClose }) {
 
   return (
     <div
+      data-lenis-prevent
       className="fixed inset-0 z-50 flex justify-end bg-ink/40"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useGSAP } from '@gsap/react';
 import { Download, ExternalLink, MessageSquare, X } from 'lucide-react';
 import Button from './Button';
 import FileTile from './FileTile';
@@ -6,6 +7,7 @@ import { useDialogA11y } from './modules/useDialogA11y';
 import { formatRelativeDate } from '../utils/dates';
 import { formatSize } from '../utils/files';
 import { getFile } from '../utils/fileStore';
+import { dialogPopIn } from '../utils/motion';
 
 const TYPE_LABELS = {
   pdf: 'PDF',
@@ -27,6 +29,15 @@ export default function FilePreview({
   const [loadingFile, setLoadingFile] = useState(false);
 
   useDialogA11y(Boolean(material), onClose, dialogRef);
+
+  useGSAP(
+    () => {
+      if (material && dialogRef.current) {
+        dialogPopIn(dialogRef.current);
+      }
+    },
+    { dependencies: [material?.id] }
+  );
 
   useEffect(() => {
     if (!material || !material.hasFile) {
@@ -69,6 +80,7 @@ export default function FilePreview({
 
   return (
     <div
+      data-lenis-prevent
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();

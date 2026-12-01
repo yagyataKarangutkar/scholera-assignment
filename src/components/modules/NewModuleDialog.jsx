@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
+import { useGSAP } from '@gsap/react';
 import Button from '../Button';
 import { useDialogA11y } from './useDialogA11y';
+import { dialogPopIn } from '../../utils/motion';
 
 export default function NewModuleDialog({
   isOpen,
@@ -14,6 +16,15 @@ export default function NewModuleDialog({
   const [error, setError] = useState('');
 
   useDialogA11y(isOpen, onClose, dialogRef);
+
+  useGSAP(
+    () => {
+      if (isOpen && dialogRef.current) {
+        dialogPopIn(dialogRef.current);
+      }
+    },
+    { dependencies: [isOpen] }
+  );
 
   if (!isOpen) return null;
 
@@ -33,6 +44,7 @@ export default function NewModuleDialog({
 
   return (
     <div
+      data-lenis-prevent
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();

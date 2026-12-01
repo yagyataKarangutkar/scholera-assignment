@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
+import { useGSAP } from '@gsap/react';
 import { Link2, Upload, X } from 'lucide-react';
 import Button from '../Button';
 import DateSelectField from '../DateSelectField';
 import { useDialogA11y } from './useDialogA11y';
 import { formatSize, typeFromFileName } from '../../utils/files';
+import { slideInPanel } from '../../utils/motion';
 import { recordRecentActivity, removeRecentActivity } from '../../utils/recentActivity';
 import { upcomingMeetings } from '../../utils/selectors';
 
@@ -51,6 +53,19 @@ export default function AddMaterialPanel({
   };
 
   useDialogA11y(isOpen, handleClose, panelRef);
+
+  useGSAP(
+    () => {
+      if (isOpen && panelRef.current) {
+        const side =
+          typeof window !== 'undefined' && window.innerWidth < 1024
+            ? 'bottom'
+            : 'right';
+        slideInPanel(panelRef.current, side);
+      }
+    },
+    { dependencies: [isOpen] }
+  );
 
   if (!isOpen) return null;
 
@@ -101,6 +116,7 @@ export default function AddMaterialPanel({
 
   return (
     <div
+      data-lenis-prevent
       className="fixed inset-0 z-50 flex justify-end bg-ink/40"
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();

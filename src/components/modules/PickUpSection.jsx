@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useGSAP } from '@gsap/react';
 import { Megaphone } from 'lucide-react';
 import Button from '../Button';
 import Card from '../Card';
@@ -8,6 +9,7 @@ import StatusChip from '../StatusChip';
 import { useAppState } from '../../hooks/useAppState';
 import { useData } from '../../hooks/useData';
 import { formatAgoLabel } from '../../utils/dates';
+import { staggerIn } from '../../utils/motion';
 import { getRecentActivity } from '../../utils/recentActivity';
 
 export default function PickUpSection({
@@ -21,6 +23,16 @@ export default function PickUpSection({
   const { role } = useAppState();
   const { data } = useData();
   const [recentTick, setRecentTick] = useState(0);
+  const listRef = useRef(null);
+
+  useGSAP(
+    () => {
+      if (listRef.current) {
+        staggerIn(listRef.current.children, { limit: 8, stagger: 0.04 });
+      }
+    },
+    { scope: listRef }
+  );
 
   useEffect(() => {
     const onUpdate = () => setRecentTick((t) => t + 1);
@@ -215,7 +227,8 @@ export default function PickUpSection({
       <h2 className="text-lg font-extrabold text-ink">
         Pick up where you left off
       </h2>
-      <Card className="divide-y divide-line p-0">
+      <Card className="p-0">
+        <div ref={listRef} className="divide-y divide-line">
         {items.map((item) => (
           <div
             key={item.key}
@@ -269,6 +282,7 @@ export default function PickUpSection({
             </div>
           </div>
         ))}
+        </div>
       </Card>
     </section>
   );

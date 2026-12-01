@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { useGSAP } from '@gsap/react';
 import { ArrowRight } from 'lucide-react';
 import Card from '../components/Card';
 import PageHeader from '../components/PageHeader';
@@ -6,6 +8,7 @@ import StatusChip from '../components/StatusChip';
 import { useAppState } from '../hooks/useAppState';
 import { useData } from '../hooks/useData';
 import { formatWeekdayShortTime } from '../utils/dates';
+import { staggerIn } from '../utils/motion';
 import {
   announcementsForRole,
   courseStats,
@@ -21,6 +24,16 @@ export default function CoursesPage() {
   const { data } = useData();
 
   const isProfessor = role === 'Professor';
+  const gridRef = useRef(null);
+
+  useGSAP(
+    () => {
+      if (gridRef.current) {
+        staggerIn(gridRef.current.children, { limit: 8, stagger: 0.04 });
+      }
+    },
+    { scope: gridRef }
+  );
 
   return (
     <section>
@@ -36,7 +49,10 @@ export default function CoursesPage() {
           </p>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div
+          ref={gridRef}
+          className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
+        >
           {courses.map((course) => {
             const profHasContent =
               modulesForCourse(data, course.id, 'Professor').length > 0 ||

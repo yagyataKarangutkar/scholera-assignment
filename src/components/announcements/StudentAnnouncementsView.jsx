@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useGSAP } from '@gsap/react';
 import { ArrowLeft, Megaphone } from 'lucide-react';
 import Button from '../Button';
 import Card from '../Card';
@@ -10,11 +11,14 @@ import AnnouncementReadingCard from './AnnouncementReadingCard';
 import { groupAnnouncements } from './announcementUtils';
 import { useData } from '../../hooks/useData';
 import { announcementsForRole, unreadCount } from '../../utils/selectors';
+import { fadeSlideIn, slideInPanel, staggerIn } from '../../utils/motion';
 
 export default function StudentAnnouncementsView({ course, selectedId }) {
   const navigate = useNavigate();
   const { data, markAnnouncementRead, markMaterialOpened } = useData();
   const [previewMaterial, setPreviewMaterial] = useState(null);
+  const feedRef = useRef(null);
+  const readingRef = useRef(null);
 
   const sentAnnouncements = useMemo(
     () => announcementsForRole(data, course.id, 'Student'),
@@ -132,6 +136,32 @@ export default function StudentAnnouncementsView({ course, selectedId }) {
 
   const isMobileDetail = Boolean(selectedId && activeAnnouncement);
 
+  useGSAP(
+    () => {
+      if (!feedRef.current) return;
+      staggerIn(feedRef.current.querySelectorAll('[data-ann-row]'), {
+        y: 8,
+        limit: 8,
+        stagger: 0.04,
+      });
+    },
+    { scope: feedRef, dependencies: [course.id] }
+  );
+
+  useGSAP(
+    () => {
+      if (!readingRef.current || !activeAnnouncement) return;
+      const isDesktop =
+        typeof window !== 'undefined' && window.innerWidth >= 1024;
+      if (isDesktop) {
+        fadeSlideIn(readingRef.current, { y: 8, duration: 0.2 });
+      } else {
+        slideInPanel(readingRef.current, 'right');
+      }
+    },
+    { scope: readingRef, dependencies: [activeAnnouncement?.id, isMobileDetail] }
+  );
+
   return (
     <section className="space-y-5">
       {isMobileDetail && (
@@ -163,6 +193,7 @@ export default function StudentAnnouncementsView({ course, selectedId }) {
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         {/* Feed column (420px on desktop; hidden on phone when reading a detail) */}
         <div
+          ref={feedRef}
           className={`w-full lg:w-[420px] lg:shrink-0 ${
             isMobileDetail ? 'hidden lg:block' : 'block'
           }`}
@@ -182,16 +213,17 @@ export default function StudentAnnouncementsView({ course, selectedId }) {
                       : null;
 
                     return (
-                      <AnnouncementFeedRow
-                        key={ann.id}
-                        announcement={ann}
-                        role="Student"
-                        isSelected={isSelected}
-                        isUnread={isUnread}
-                        showNewChip={newChipIds.has(ann.id)}
-                        attachmentName={att?.fileName || att?.title || ''}
-                        onSelect={() => handleSelectAnnouncement(ann)}
-                      />
+                      <div key={ann.id} data-ann-row>
+                        <AnnouncementFeedRow
+                          announcement={ann}
+                          role="Student"
+                          isSelected={isSelected}
+                          isUnread={isUnread}
+                          showNewChip={newChipIds.has(ann.id)}
+                          attachmentName={att?.fileName || att?.title || ''}
+                          onSelect={() => handleSelectAnnouncement(ann)}
+                        />
+                      </div>
                     );
                   })}
                 </div>
@@ -202,6 +234,7 @@ export default function StudentAnnouncementsView({ course, selectedId }) {
 
         {/* Reading pane */}
         <div
+          ref={readingRef}
           className={`min-w-0 flex-1 ${
             isMobileDetail ? 'block' : 'hidden lg:block'
           }`}

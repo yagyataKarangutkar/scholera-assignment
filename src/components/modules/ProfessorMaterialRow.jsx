@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useGSAP } from '@gsap/react';
 import { AlertTriangle, Calendar, Megaphone, MoreVertical } from 'lucide-react';
 import Button from '../Button';
 import FileTile from '../FileTile';
@@ -9,6 +10,7 @@ import {
   formatRelativeDate,
 } from '../../utils/dates';
 import { formatSize } from '../../utils/files';
+import { DURATION, gsap, shouldAnimate } from '../../utils/motion';
 
 const TYPE_LABELS = {
   pdf: 'PDF',
@@ -32,6 +34,24 @@ export default function ProfessorMaterialRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const menuContainerRef = useRef(null);
+  const errorMsgRef = useRef(null);
+
+  useGSAP(
+    () => {
+      if (
+        material.uploadState === 'failed' &&
+        errorMsgRef.current &&
+        shouldAnimate()
+      ) {
+        gsap.fromTo(
+          errorMsgRef.current,
+          { opacity: 0.35 },
+          { opacity: 1, duration: DURATION.base, clearProps: 'opacity' }
+        );
+      }
+    },
+    { dependencies: [material.uploadState] }
+  );
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -84,7 +104,7 @@ export default function ProfessorMaterialRow({
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-line">
               <div
-                className="h-full rounded-full bg-ink transition-all"
+                className="h-full rounded-full bg-ink transition-[width] duration-300 ease-out"
                 style={{ width: `${uploadProgress}%` }}
               />
             </div>
@@ -112,7 +132,10 @@ export default function ProfessorMaterialRow({
             <p className="truncate text-base font-semibold text-ink">
               {material.title}
             </p>
-            <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-error">
+            <p
+              ref={errorMsgRef}
+              className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-error"
+            >
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
                 Couldn&apos;t upload. Check your connection and try again.

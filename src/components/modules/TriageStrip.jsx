@@ -1,6 +1,11 @@
+import { useRef } from 'react';
+import { useGSAP } from '@gsap/react';
 import { AlertTriangle, CheckCircle2, Clock, Pencil } from 'lucide-react';
+import { countUp } from '../../utils/motion';
 
 export default function TriageStrip({ stats }) {
+  const numRefs = useRef([]);
+
   const tiles = [
     {
       label: 'Upload failed',
@@ -28,17 +33,29 @@ export default function TriageStrip({ stats }) {
     },
   ];
 
+  useGSAP(() => {
+    tiles.forEach((tile, idx) => {
+      if (numRefs.current[idx]) {
+        countUp(numRefs.current[idx], tile.count, 0.5);
+      }
+    });
+  }, []);
+
   return (
     <div
       aria-label="Material status summary"
       className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"
     >
-      {tiles.map(({ label, count, bg, icon: Icon }) => (
-        <div
-          key={label}
-          className={`rounded-2xl p-4 text-ink ${bg}`}
-        >
-          <div className="text-[28px] font-extrabold leading-none">{count}</div>
+      {tiles.map(({ label, count, bg, icon: Icon }, idx) => (
+        <div key={label} className={`rounded-2xl p-4 text-ink ${bg}`}>
+          <div
+            ref={(el) => {
+              numRefs.current[idx] = el;
+            }}
+            className="text-[28px] font-extrabold leading-none"
+          >
+            {count}
+          </div>
           <div className="mt-2 flex items-center gap-1.5 text-sm font-bold">
             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{label}</span>

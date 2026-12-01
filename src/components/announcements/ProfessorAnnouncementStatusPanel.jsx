@@ -1,11 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { useGSAP } from '@gsap/react';
 import Button from '../Button';
 import Card from '../Card';
 import StatusChip from '../StatusChip';
 import { useAppState } from '../../hooks/useAppState';
 import { useData } from '../../hooks/useData';
 import { formatRelativeDate } from '../../utils/dates';
+import { fadeSlideIn } from '../../utils/motion';
 
 export default function ProfessorAnnouncementStatusPanel({
   announcement,
@@ -13,6 +15,15 @@ export default function ProfessorAnnouncementStatusPanel({
 }) {
   const { updateAnnouncement, completeAnnouncement } = useData();
   const { setRole } = useAppState();
+  const sentCardRef = useRef(null);
+
+  useGSAP(
+    () => {
+      if (announcement.status !== 'sent' || !sentCardRef.current) return;
+      fadeSlideIn(sentCardRef.current, { y: 8, duration: 0.2 });
+    },
+    { scope: sentCardRef, dependencies: [announcement.status, announcement.id] }
+  );
 
   const audience = announcement.audienceCount || 0;
   const delivered = announcement.deliveredCount || 0;
@@ -80,7 +91,7 @@ export default function ProfessorAnnouncementStatusPanel({
         </p>
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-line">
           <div
-            className="h-full rounded-full bg-ink transition-all"
+            className="h-full rounded-full bg-ink transition-[width] duration-300 ease-out"
             style={{ width: `${pct}%` }}
           />
         </div>
@@ -91,7 +102,8 @@ export default function ProfessorAnnouncementStatusPanel({
   const openPct = audience > 0 ? Math.round((opened / audience) * 100) : 0;
 
   return (
-    <Card className="space-y-4">
+    <div ref={sentCardRef}>
+      <Card className="space-y-4">
       <div className="sr-only" aria-live="polite">
         Sent to {audience} students
       </div>
@@ -108,7 +120,7 @@ export default function ProfessorAnnouncementStatusPanel({
         </p>
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-line">
           <div
-            className="h-full rounded-full bg-ink transition-all"
+            className="h-full rounded-full bg-ink transition-[width] duration-300 ease-out"
             style={{ width: `${openPct}%` }}
           />
         </div>
@@ -135,5 +147,6 @@ export default function ProfessorAnnouncementStatusPanel({
         </Button>
       </div>
     </Card>
+    </div>
   );
 }

@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useGSAP } from '@gsap/react';
 import {
   BookOpen,
   Calendar,
   Check,
-  ChevronDown,
   ChevronRight,
   MessageSquare,
 } from 'lucide-react';
@@ -28,6 +28,7 @@ import {
   formatWeekdayName,
 } from '../../utils/dates';
 import { recordRecentActivity } from '../../utils/recentActivity';
+import { scrollElementIntoView, staggerIn } from '../../utils/motion';
 import {
   currentWeekModule,
   isDueSoonUnopened,
@@ -52,6 +53,18 @@ export default function StudentModulesView({ course }) {
   const [collapsedGroups, setCollapsedGroups] = useState(new Set());
   const [previewMaterial, setPreviewMaterial] = useState(null);
   const [askMaterial, setAskMaterial] = useState(null);
+  const modulesListRef = useRef(null);
+
+  useGSAP(
+    () => {
+      if (!modulesListRef.current) return;
+      staggerIn(
+        modulesListRef.current.querySelectorAll('[data-student-mod-card]'),
+        { y: 8, limit: 8, stagger: 0.04 }
+      );
+    },
+    { scope: modulesListRef, dependencies: [course.id] }
+  );
 
   useEffect(() => {
     setExpandedIds(new Set());
@@ -85,7 +98,7 @@ export default function StudentModulesView({ course }) {
       const targetEl = focusMatId
         ? document.getElementById(`mat-row-${focusMatId}`)
         : document.getElementById(`student-mod-${modId}`);
-      targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      scrollElementIntoView(targetEl);
     });
   }, [location.state, data.materials]);
 
@@ -372,7 +385,7 @@ export default function StudentModulesView({ course }) {
         </div>
       )}
 
-      <div className="space-y-3">
+      <div ref={modulesListRef} className="space-y-3">
         <h2 className="text-lg font-extrabold text-ink">All modules</h2>
         {modules.map((mod) => {
           const mats = materialsForModule(data, mod.id, 'Student');
@@ -382,7 +395,7 @@ export default function StudentModulesView({ course }) {
             mod.number === 0 ? mod.title : `Week ${mod.number}: ${mod.title}`;
 
           return (
-            <div key={mod.id} id={`student-mod-${mod.id}`}>
+            <div key={mod.id} id={`student-mod-${mod.id}`} data-student-mod-card>
               <Card className="overflow-hidden p-0">
                 <button
                   type="button"
@@ -415,16 +428,24 @@ export default function StudentModulesView({ course }) {
                   </div>
 
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink">
-                    {isExpanded ? (
-                      <ChevronDown className="h-5 w-5" aria-hidden="true" />
-                    ) : (
-                      <ChevronRight className="h-5 w-5" aria-hidden="true" />
-                    )}
+                    <ChevronRight
+                      className={`h-5 w-5 transition-transform duration-200 ${
+                        isExpanded ? 'rotate-90' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
                   </span>
                 </button>
 
-                {isExpanded && (
-                  <div id={panelId} className="border-t border-line">
+                <div
+                  id={panelId}
+                  aria-hidden={!isExpanded}
+                  className={`grid transition-[grid-template-rows] duration-200 ease-out ${
+                    isExpanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div className="border-t border-line">
                     {mats.length === 0 ? (
                       <p className="px-4 py-4 text-base text-ink-soft">
                         No materials yet.
@@ -535,8 +556,9 @@ export default function StudentModulesView({ course }) {
                         </TypeGroupSection>
                       ))
                     )}
+                    </div>
                   </div>
-                )}
+                </div>
               </Card>
             </div>
           );

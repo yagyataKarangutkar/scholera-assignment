@@ -23,7 +23,7 @@ export default function Button({
   return (
     <button
       type={type}
-      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-base font-bold transition-colors ${variantClasses} ${className}`}
+      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-base font-bold transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] ${variantClasses} ${className}`}
       {...props}
     >
       {renderedIcon}

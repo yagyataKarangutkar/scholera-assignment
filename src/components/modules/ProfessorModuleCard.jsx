@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import Button from '../Button';
 import Card from '../Card';
 import StatusChip from '../StatusChip';
@@ -80,58 +80,70 @@ export default function ProfessorModuleCard({
         </div>
 
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink">
-          {isExpanded ? (
-            <ChevronDown className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <ChevronRight className="h-5 w-5" aria-hidden="true" />
-          )}
+          <ChevronRight
+            className={`h-5 w-5 transition-transform duration-200 ${
+              isExpanded ? 'rotate-90' : 'rotate-0'
+            }`}
+            aria-hidden="true"
+          />
         </span>
       </button>
 
-      {isExpanded && (
-        <div id={panelId}>
-          {materials.length === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-5">
-              <p className="text-base text-ink-soft">No materials yet</p>
-              <Button
-                variant="secondary"
-                icon={Plus}
-                onClick={() => onAddMaterialToModule(module.id)}
-              >
-                Add material
-              </Button>
-            </div>
-          ) : (
-            <div>
-              {groupMaterialsByType(materials, 'Professor').map((group) => (
-                <TypeGroupSection
-                  key={group.key}
-                  moduleId={module.id}
-                  group={group}
-                  role="Professor"
-                  isExpanded={!collapsedGroups.has(`${module.id}:${group.key}`)}
-                  onToggle={() => onToggleGroup(module.id, group.key)}
+      <div
+        id={panelId}
+        className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+          isExpanded
+            ? 'grid-rows-[1fr] opacity-100'
+            : 'pointer-events-none grid-rows-[0fr] opacity-0'
+        }`}
+        aria-hidden={!isExpanded}
+      >
+        <div className="overflow-hidden">
+          {isExpanded &&
+            (materials.length === 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-5">
+                <p className="text-base text-ink-soft">No materials yet</p>
+                <Button
+                  variant="secondary"
+                  icon={Plus}
+                  onClick={() => onAddMaterialToModule(module.id)}
                 >
-                  {group.items.map((mat) => (
-                    <ProfessorMaterialRow
-                      key={mat.id}
-                      material={mat}
-                      uploadProgress={uploadProgressMap[mat.id] ?? 62}
-                      onPreview={onPreview}
-                      onToggleStatus={onToggleStatus}
-                      onDelete={onDelete}
-                      onRetry={onRetry}
-                      onCancelUpload={onCancelUpload}
-                      onChangeDate={onChangeDate}
-                      onAnnounce={onAnnounce}
-                    />
-                  ))}
-                </TypeGroupSection>
-              ))}
-            </div>
-          )}
+                  Add material
+                </Button>
+              </div>
+            ) : (
+              <div>
+                {groupMaterialsByType(materials, 'Professor').map((group) => (
+                  <TypeGroupSection
+                    key={group.key}
+                    moduleId={module.id}
+                    group={group}
+                    role="Professor"
+                    isExpanded={
+                      !collapsedGroups.has(`${module.id}:${group.key}`)
+                    }
+                    onToggle={() => onToggleGroup(module.id, group.key)}
+                  >
+                    {group.items.map((mat) => (
+                      <ProfessorMaterialRow
+                        key={mat.id}
+                        material={mat}
+                        uploadProgress={uploadProgressMap[mat.id] ?? 62}
+                        onPreview={onPreview}
+                        onToggleStatus={onToggleStatus}
+                        onDelete={onDelete}
+                        onRetry={onRetry}
+                        onCancelUpload={onCancelUpload}
+                        onChangeDate={onChangeDate}
+                        onAnnounce={onAnnounce}
+                      />
+                    ))}
+                  </TypeGroupSection>
+                ))}
+              </div>
+            ))}
         </div>
-      )}
+      </div>
     </Card>
     </div>
   );
